@@ -26,9 +26,18 @@ PROMPT = ('Найди скважины на геологическом разр�
           'абсолютную отметку устья под номером, синюю глубину до воды и глубину забоя внизу ствола. '
           'Только фактически видимые значения, не угадывай; неизвестное значение null. Верни JSON.')
 
-def find_label(number, words, height):
-    candidates = [w for w in words if w['text'] == str(number) and int(w['top']) < height * .48]
-    return min(candidates, key=lambda w: int(w['top'])) if candidates else None
+def find_label(number, words, height, known_numbers=()):
+    number=str(number)
+    eligible=[w for w in words if int(w['top']) < height * .48]
+    exact=[w for w in eligible if w['text']==number]
+    if exact:
+        return dict(min(exact,key=lambda w:int(w['top'])),match='exact')
+    # Only use a unique one-character OCR candidate not identified as another well.
+    if not known_numbers: return None
+    candidates=[w for w in eligible if w['text'].isdigit() and len(w['text'])==len(number)
+                and w['text'] not in known_numbers
+                and sum(a!=b for a,b in zip(w['text'],number))==1]
+    return dict(candidates[0],match='approximate') if len(candidates)==1 else None
 
 def build_rows(global_wells, local_wells, ocr_by_well):
     rows = []
@@ -95,7 +104,7 @@ def export(rows, output, source):
         conflicts = r.get('conflicts', [])
         values=[None if 'number' in conflicts else excel_number,
                 None if 'mouth_elevation_m' in conflicts else r.get('mouth_elevation_m'),
-                None if any(f in conflicts for f in ('number','mouth_elevation_m','groundwater_depth_m')) else r.get('groundwater_elevation_m')]
+                None if r.get('approximate_ocr_label') or any(f in conflicts for f in ('number','mouth_elevation_m','groundwater_depth_m')) else r.get('groundwater_elevation_m')]
         layers=r.get('layers', [])
         if len(layers)>18: raise ValueError('Более 18 слоёв: требуется расширить формат экспорта')
         for layer in layers:
@@ -106,6 +115,9 @@ def export(rows, output, source):
         values.extend([None]*(36-2*len(layers))); values.append(None)
         sheet.append(values)
         review.append([excel_number,'Статус','Требует ручной проверки',str(source)])
+        if r.get('approximate_ocr_label'):
+            review.append([excel_number,'Подпись OCR',r['approximate_ocr_label'],'Приблизительное совпадение номера: проверьте фрагмент'])
+            review.append([excel_number,'Возможная отметка воды',r.get('groundwater_elevation_m'),'Не подтверждена: приблизительная привязка фрагмента'])
         if not r.get('local'):
             review.append([excel_number,'Повторная проверка',None,'OCR не нашёл фрагмент или модель не вернула единственный ответ'])
             for field in FIELDS[1:]:
@@ -116,6 +128,12 @@ def export(rows, output, source):
         for field in r.get('conflicts',[]):
             review.append([excel_number,field,str(r.get(field)), 'Ответ по всему разрезу'])
             review.append([excel_number,field,str((r.get('local') or {}).get(field)), 'Ответ по фрагменту'])
+        if r.get('geometry_error'):
+            review.append([excel_number,'Калибровка',r['geometry_error'],'Ошибка; геометрические кандидаты не рассчитаны'])
+        for candidate in r.get('geometry_candidates', []):
+            note='Только кандидат, не подтверждённая граница; пиксель y='+str(candidate['y_pixel'])
+            if candidate['horizon_like']: note+='; похож на горизонт'
+            review.append([excel_number,'Кандидат границы',candidate['elevation_m'],note])
         for i,layer in enumerate(layers,1):
             if layer.get('disputed'):
                 review.append([excel_number,f'Слой {i}',str(layer.get('bottom_elevation_m'))+'; '+str(layer.get('description')),'Спорный вариант'])
@@ -135,6 +153,7 @@ def export(rows, output, source):
 def main():
     parser=argparse.ArgumentParser(description='Эксперимент: изображение → таблица скважин')
     parser.add_argument('image',type=Path); parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--calibration',type=Path,help='JSON с вручную проверенными координатами скважин')
     args=parser.parse_args()
     if args.output.exists() or audit_path(args.output).exists() or args.output.resolve() == args.image.resolve() or audit_path(args.output).resolve() == args.image.resolve():
         parser.error('Выходной файл уже существует или совпадает с исходным; укажите новый путь')
@@ -144,13 +163,20 @@ def main():
     print('Распознаю разрез целиком...',flush=True)
     wells=ask(args.image.read_bytes())
     print('Найдено скважин:',len(wells),flush=True)
-    words=ocr(args.image); local={}; texts={}
+    words=ocr(args.image); local={}; texts={}; label_matches={}; used_labels=set()
     for index, w in enumerate(wells):
         number=w.get('number')
         if not number: continue
-        label=find_label(number,words,image.height)
+        label=find_label(number,words,image.height,{str(x['number']) for x in wells if x.get('number')})
         if not label:
             print(number,': не найдена подпись OCR для фрагмента',flush=True); continue
+        box=(label['left'],label['top'],label['width'],label['height'])
+        if box in used_labels:
+            print(number,': подпись OCR уже использована',flush=True); continue
+        used_labels.add(box)
+        if label['match']=='approximate':
+            print(number,': приблизительная подпись OCR',label['text'],flush=True)
+            label_matches[str(number)]=label['text']
         cx=int(label['left'])+int(label['width'])//2; y=int(label['top'])
         half=max(100,int(image.width*.035)); bottom=min(image.height,int(image.height*.68))
         if y >= bottom: continue
@@ -163,6 +189,19 @@ def main():
         candidates=ask(crop_path.read_bytes(), PROMPT+' На фрагменте может быть часть других объектов. Верни только центральную скважину. OCR может ошибаться: сверь текст с изображением, не угадывай. OCR: '+ocr_text[:4000])
         if len(candidates)==1: local[str(number)]=candidates[0]
     rows=build_rows(wells,local,texts)
+    for row in rows:
+        row['approximate_ocr_label']=label_matches.get(str(row.get('number')))
+    if args.calibration:
+        from dataclasses import asdict
+        from geometry import layer_boundary_candidates
+        calibrations=json.loads(args.calibration.read_text())
+        for row in rows:
+            params=calibrations.get(str(row.get('number')))
+            if params is not None:
+                try:
+                    row['geometry_candidates']=[asdict(c) for c in layer_boundary_candidates(image,**params)]
+                except (ValueError,TypeError,KeyError) as error:
+                    row['geometry_error']=str(error)
     export(rows,args.output,args.image)
     (debug/'results.json').write_text(json.dumps({'global':wells,'local':local,'ocr':texts,'rows':rows},ensure_ascii=False,indent=2))
     print('Готово:',args.output,flush=True)

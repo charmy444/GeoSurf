@@ -7,6 +7,11 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(find_label('7322', words, 2000)['left'], 300)
         self.assertIsNone(find_label('7323', words, 2000))
 
+    def test_one_character_ocr_fallback_excludes_other_known_wells(self):
+        words = [{'text':'1322','left':500,'top':200,'width':50,'height':20}, {'text':'7321','left':300,'top':200,'width':50,'height':20}]
+        self.assertEqual(find_label('7322', words, 2000, {'7321','7322'})['left'],500)
+        self.assertIsNone(find_label('7322', words, 2000, {'7321','7322','1322'}))
+
     def test_conflicts_do_not_silently_change_values(self):
         global_well={'number':'1','mouth_elevation_m':100.0,'groundwater_depth_m':10.0,'total_depth_m':50.0}
         local_well={'number':'1','mouth_elevation_m':100.0,'groundwater_depth_m':12.0,'total_depth_m':50.0}
@@ -40,6 +45,19 @@ class ExportFormatTests(unittest.TestCase):
             self.assertEqual(list(cells[0]), OUTPUT_HEADERS)
             self.assertEqual(cells[1][:7],(12,100,90,82.5,'Пески',None,None))
             self.assertTrue((Path(d)/'result_проверка.xlsx').exists())
+
+    def test_geometry_candidates_only_go_to_review(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        row={'number':'12','mouth_elevation_m':100,'groundwater_elevation_m':90,'conflicts':[], 'ocr':'', 'local':None,
+             'geometry_candidates':[{'y_pixel':55,'elevation_m':85.1,'strength':0.8,'horizon_like':True}]}
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)/'result.xlsx'; export([row],out,Path('section.jpg'))
+            self.assertIsNone(load_workbook(out,data_only=True).active.cell(2,4).value)
+            values=list(load_workbook(Path(d)/'result_проверка.xlsx',data_only=True).active.values)
+            self.assertTrue(any(r[1]=='Кандидат границы' and '85.1' in str(r[2]) for r in values))
 
     def test_disputed_layer_values_stay_out_of_result(self):
         import tempfile
