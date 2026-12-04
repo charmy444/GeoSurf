@@ -21,4 +21,38 @@ class PipelineTests(unittest.TestCase):
         self.assertIsNone(row['groundwater_elevation_m'])
         self.assertTrue(row['review'])
 
+
+class ExportFormatTests(unittest.TestCase):
+    def test_exact_template_columns_and_layer_values(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export, OUTPUT_HEADERS
+        row={'number':'12','mouth_elevation_m':100.0,'groundwater_elevation_m':90.0,
+             'groundwater_depth_m':10.0,'total_depth_m':40.0,'conflicts':[],'ocr':'', 'local':None,
+             'layers':[{'bottom_elevation_m':82.5,'description':'Пески'}, {'bottom_elevation_m':None,'description':None}]}
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)/'result.xlsx'
+            export([row],out,Path('section.jpg'))
+            book=load_workbook(out,data_only=True)
+            self.assertEqual(book.sheetnames,['Sheet1'])
+            cells=list(book.active.values)
+            self.assertEqual(list(cells[0]), OUTPUT_HEADERS)
+            self.assertEqual(cells[1][:7],(12,100,90,82.5,'Пески',None,None))
+            self.assertTrue((Path(d)/'result_проверка.xlsx').exists())
+
+    def test_disputed_layer_values_stay_out_of_result(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        row={'number':'12','mouth_elevation_m':100,'groundwater_elevation_m':90,'conflicts':[], 'ocr':'', 'local':None,
+             'layers':[{'bottom_elevation_m':85,'description':'Пески','disputed':True}]}
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)/'result.xlsx'; export([row],out,Path('section.jpg'))
+            self.assertIsNone(load_workbook(out,data_only=True).active.cell(2,4).value)
+            self.assertIsNone(load_workbook(out,data_only=True).active.cell(2,5).value)
+            audit=load_workbook(Path(d)/'result_проверка.xlsx',data_only=True)
+            self.assertIn('Пески', str(list(audit.active.values)))
+
 if __name__ == '__main__': unittest.main()

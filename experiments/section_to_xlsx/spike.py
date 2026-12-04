@@ -74,30 +74,69 @@ def ocr(image_path, psm=11):
     result=subprocess.run(command,check=True,capture_output=True,text=True)
     return list(csv.DictReader(io.StringIO(result.stdout),delimiter='\t'))
 
+OUTPUT_HEADERS = (["Номер скважины", "Абсолютная отметка устья", "Абсолютная отметка уровня подземных вод"]
+                  + [name for n in range(1,19) for name in (f"Абсолютная отметка подошвы слоя {n}", f"Описание слоя {n}")]
+                  + ["Урановые оруднения с бортовым содержанием 0.01% и более"])
+
+def audit_path(output):
+    return output.with_name(output.stem + '_проверка.xlsx')
+
 def export(rows, output, source):
-    book=Workbook(); sheet=book.active; sheet.title='Скважины'
-    headers=['Номер скважины','Абсолютная отметка устья','Абсолютная отметка уровня подземных вод','Глубина воды, м','Глубина скважины, м','Статус','Расхождения','OCR фрагмента']
-    sheet.append(headers)
+    audit_output=audit_path(output)
+    if output.exists() or audit_output.exists():
+        raise FileExistsError('Выходной файл или файл проверки уже существует')
+    book=Workbook(); sheet=book.active; sheet.title='Sheet1'
+    sheet.append(OUTPUT_HEADERS)
+    audit=Workbook(); review=audit.active; review.title='Проверка'
+    review.append(['Скважина','Поле','Вариант / описание','Источник или причина'])
     for r in rows:
-        sheet.append([r.get('number'),r.get('mouth_elevation_m'),r.get('groundwater_elevation_m'),r.get('groundwater_depth_m'),r.get('total_depth_m'), 'Проверить вручную', ', '.join(r['conflicts']) or ('Нет фрагмента' if not r['local'] else 'Не выявлены'),r['ocr']])
-    # Treat OCR/model strings as text, never as spreadsheet formulas.
-    for row in sheet.iter_rows(min_row=2):
-        for cell in row:
-            if isinstance(cell.value, str): cell.data_type='s'
-    sheet.freeze_panes='B2'; sheet.auto_filter.ref=sheet.dimensions
-    for col,width in enumerate([20,28,37,20,23,24,32,55],1): sheet.column_dimensions[get_column_letter(col)].width=width
-    for c in sheet[1]: c.font=Font(bold=True,color='FFFFFF'); c.fill=PatternFill('solid',fgColor='25475F')
-    for row in sheet.iter_rows(min_row=2): row[5].fill=PatternFill('solid',fgColor='FFF2CC')
-    info=book.create_sheet('О данных')
-    for row in [('Источник',str(source)),('Статус','Эксперимент: все значения требуют проверки по исходному разрезу'),('Слои','Не распознаны; пустые значения не означают отсутствие слоёв'),('OCR','Tesseract, английские символы; текст фрагмента приведён для ручной сверки'),('Метод','Qwen: полный разрез и найденные OCR фрагменты; совпадение не гарантирует правильность')]: info.append(row)
-    info.column_dimensions['A'].width=20; info.column_dimensions['B'].width=95
-    book.save(output)
+        number = r.get('number')
+        excel_number = int(number) if isinstance(number,str) and number.isdigit() and (len(number) == 1 or not number.startswith('0')) else number
+        conflicts = r.get('conflicts', [])
+        values=[None if 'number' in conflicts else excel_number,
+                None if 'mouth_elevation_m' in conflicts else r.get('mouth_elevation_m'),
+                None if any(f in conflicts for f in ('number','mouth_elevation_m','groundwater_depth_m')) else r.get('groundwater_elevation_m')]
+        layers=r.get('layers', [])
+        if len(layers)>18: raise ValueError('Более 18 слоёв: требуется расширить формат экспорта')
+        for layer in layers:
+            if layer.get('disputed'):
+                values.extend([None,None])
+            else:
+                values.extend([layer.get('bottom_elevation_m'),layer.get('description')])
+        values.extend([None]*(36-2*len(layers))); values.append(None)
+        sheet.append(values)
+        review.append([excel_number,'Статус','Требует ручной проверки',str(source)])
+        if not r.get('local'):
+            review.append([excel_number,'Повторная проверка',None,'OCR не нашёл фрагмент или модель не вернула единственный ответ'])
+            for field in FIELDS[1:]:
+                review.append([excel_number,field,str(r.get(field)), 'Непроверенный ответ по всему разрезу'])
+            mouth, depth = r.get('mouth_elevation_m'), r.get('groundwater_depth_m')
+            if mouth is not None and depth is not None:
+                review.append([excel_number,'Возможная отметка воды',mouth-depth,'Расчёт по непроверенному ответу'])
+        for field in r.get('conflicts',[]):
+            review.append([excel_number,field,str(r.get(field)), 'Ответ по всему разрезу'])
+            review.append([excel_number,field,str((r.get('local') or {}).get(field)), 'Ответ по фрагменту'])
+        for i,layer in enumerate(layers,1):
+            if layer.get('disputed'):
+                review.append([excel_number,f'Слой {i}',str(layer.get('bottom_elevation_m'))+'; '+str(layer.get('description')),'Спорный вариант'])
+        if not layers:
+            review.append([excel_number,'Слои',None,'Пока не извлечены: пустые ячейки не означают отсутствие слоёв'])
+        if r.get('ocr'): review.append([excel_number,'OCR',r['ocr'],'Распознавание фрагмента'])
+    for ws in (sheet,review):
+        ws.freeze_panes='B2'; ws.auto_filter.ref=ws.dimensions
+        for cell in ws[1]: cell.font=Font(bold=True,color='FFFFFF'); cell.fill=PatternFill('solid',fgColor='25475F')
+        for row in ws.iter_rows(min_row=2):
+            for cell in row:
+                if isinstance(cell.value,str): cell.data_type='s'
+    for col in range(1,len(OUTPUT_HEADERS)+1): sheet.column_dimensions[get_column_letter(col)].width=31 if col<=3 or col%2==0 else 45
+    for col,width in enumerate([20,28,58,68],1): review.column_dimensions[get_column_letter(col)].width=width
+    book.save(output); audit.save(audit_output)
 
 def main():
     parser=argparse.ArgumentParser(description='Эксперимент: изображение → таблица скважин')
     parser.add_argument('image',type=Path); parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
-    if args.output.exists() or args.output.resolve() == args.image.resolve():
+    if args.output.exists() or audit_path(args.output).exists() or args.output.resolve() == args.image.resolve() or audit_path(args.output).resolve() == args.image.resolve():
         parser.error('Выходной файл уже существует или совпадает с исходным; укажите новый путь')
     image=Image.open(args.image).convert('RGB')
     args.output.parent.mkdir(parents=True,exist_ok=True)
