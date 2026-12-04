@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+data/
+docs/original/private/
+
+node_modules/
+frontend/dist/
+playwright-report/
+test-results/
+.DS_Store
