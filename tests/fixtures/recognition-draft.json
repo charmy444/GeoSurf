@@ -1,9 +1,0 @@
-{
-  "text_observations": [
-    {"roi_id": "roi_demo_collar", "raw_text": "110,0", "value": "110.0", "status": "recognized", "points_px": [{"x": 140, "y": 112}]}
-  ],
-  "class_observations": [
-    {"roi_id": "roi_demo_high", "ore_grade": "gte_0_01", "legend_ref": "demo:ore-high", "status": "recognized"},
-    {"roi_id": "roi_demo_low", "ore_grade": "below_0_01", "legend_ref": "demo:ore-low", "status": "recognized"}
-  ]
-}
