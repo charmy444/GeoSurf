@@ -2,11 +2,11 @@
 
 Локальное рабочее место гидрогеолога. GeoSurf извлекает данные по скважинам из растрового разреза, связывает значения с исходными фрагментами, показывает скважины в 3D и выгружает XLSX.
 
-Концепция, архитектура и роли согласованы. Текущее состояние ведётся в [STATUS.md](docs/STATUS.md).
+Концепция согласована. Архитектура и задачи готовы к утверждению перед запуском разработки. Текущее состояние ведётся в [STATUS.md](docs/STATUS.md).
 
-## Согласованный объём
+## На утверждение
 
-| Решение | Объём |
+| Решение | Что предлагаем |
 |---|---|
 | Объём первого дня | Локальный цикл от загрузки JPG/PNG до XLSX, проверка значений на растре и связанный 3D-вид для защиты. [Требования](docs/REQUIREMENTS.md) |
 | Стек | Один сервер FastAPI/Python, OpenCV и Tesseract для извлечения, SQLite для локальных заданий, React и Three.js для интерфейса. [Архитектура](docs/ARCHITECTURE.md) |
@@ -17,8 +17,8 @@
 
 ## Старт команды
 
-1. **Дмитрий, роль 0.** Работает в `role/0` над очередью, XLSX и интегрирует проверенную работу команды в `dev`. Порядок подготовки базы описан в [стартовом промпте](docs/BOOTSTRAP.md).
-2. **Егор, Арсений, Ваня.** После подтверждения публикации откройте ветку `role/N` и отправьте агенту одну фразу: «Я выполняю роль N. Прочитай AGENTS.md и docs/TEAM_PROMPT.md, восстанови контекст и продолжи выполнение моих задач», где N — ваш номер.
+1. **Дмитрий, роль 0.** После утверждения передай [стартовый промпт](docs/BOOTSTRAP.md) основной реализующей модели. Она выполнит `R0-001`, проверит каркас и подготовит ветки.
+2. **Егор, Арсений, Ваня.** Когда роль 0 передаст доступ к базовой версии, откройте репозиторий и отправьте агенту одну фразу: «Я выполняю роль N. Прочитай AGENTS.md и docs/TEAM_PROMPT.md, восстанови контекст и продолжи выполнение моих задач», где N — ваш номер.
 3. **При смене агента** отправьте ту же фразу. Рабочая ветка, журнал и контрольная точка роли содержат контекст.
 
 Первые задачи после общей базы — [Егор: R1-001, профили и шкалы](docs/roles/ROLE_1.md), [Арсений: R2-001, OCR подписей](docs/roles/ROLE_2.md), [Ваня: R3-001, загрузка и рабочий экран](docs/roles/ROLE_3.md).
@@ -31,25 +31,28 @@
 | Параллельная работа и защита | [Роли](docs/TEAM.md) · [Задачи](docs/TASKS.md) · [Проверки](docs/TESTING.md) · [Демо](docs/DEMO.md) |
 | Данные и конфигурация | [Исходники](docs/original/README.md) · [Синтетический результат](docs/contracts/demo-result.json) · [Режимы ИИ](docs/AI.md) |
 
-## Первый запуск на синтетических данных
+## Команды после bootstrap
 
-Понадобятся Python 3.12, `uv` и Node.js 24 LTS. Установка использует `uv.lock` и `frontend/package-lock.json`. Из корня репозитория выполни:
+Понадобятся Python 3.12, Node.js 24 LTS и Tesseract 5 с локальными `eng` и `rus`. Роль 0 фиксирует точные версии в lock-файлах и проверяет команды на машине защиты. Точки входа одинаковы для всех ролей.
+
+- macOS: `brew install tesseract tesseract-lang`. [Homebrew](https://formulae.brew.sh/formula/tesseract)
+- Debian/Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-eng tesseract-ocr-rus`. Для Windows выбери установщик Tesseract 5 из руководства проекта и установи оба языка. [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)
 
 ```sh
-uv sync --locked --extra dev --python 3.12
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
 npm --prefix frontend ci
-GEOSURF_MODE=mock uv run --locked --extra dev python scripts/check_config.py
-GEOSURF_MODE=mock uv run --locked --extra dev python -m uvicorn geosurf.app:app --app-dir backend --host 127.0.0.1 --port 8000
+python scripts/check_config.py
 ```
 
-В PowerShell задай `$env:GEOSURF_MODE = "mock"` отдельной строкой, затем выполни команды `uv run` без префикса `GEOSURF_MODE=mock`. Системное окружение имеет приоритет перед локальным `.env`. В отдельном терминале:
+В Windows используй `py -3.12 -m venv .venv` и `.venv\Scripts\Activate.ps1`. При подготовке другой машины выбери локально установленный Tesseract 5 и проверь наличие обоих языков через `tesseract --list-langs`.
+
+Для разработки запусти сервер и Vite в отдельных терминалах.
 
 ```sh
+python -m uvicorn geosurf.app:app --app-dir backend --host 127.0.0.1 --port 8000
 npm --prefix frontend run dev
 ```
 
-Открой адрес, напечатанный Vite, и нажми «Открыть синтетический пример». Ожидаемый результат — два профиля и три скважины. Для реального извлечения понадобится Tesseract 5 с `eng` и `rus`. На macOS можно установить `brew install tesseract tesseract-lang`, на Debian/Ubuntu — `sudo apt install tesseract-ocr tesseract-ocr-eng tesseract-ocr-rus`. Для Windows выбери установщик из руководства Tesseract. [Установка Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)
-
-## Сборка для показа и хостинга
-
-Выполни `npm --prefix frontend run build` до запуска Uvicorn. FastAPI отдаёт `frontend/dist` и API с одного адреса, поэтому одна и та же сборка подходит для локального показа и будущего хостинга. Для хостинга запускай проверенную версию из `main`, слушай на адресе и порте площадки, а `GEOSURF_DATA_DIR` направь в постоянное хранилище. Проектный контракт и синтетический растр находятся в `docs/contracts/` и входят в сборку репозитория. [Проверки](docs/TESTING.md) · [Режимы](docs/AI.md)
+Для локальной защиты выполни `npm --prefix frontend run build` и запусти тот же сервер. Он отдаёт собранный интерфейс на `http://127.0.0.1:8000`. Установка пакетов и весов выполняется заранее. Для локального извлечения ключ Polza AI не требуется. Порядок запуска с макетом и опциональным экспериментом описан в [AI.md](docs/AI.md).
