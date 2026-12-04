@@ -111,3 +111,38 @@ test('blocks saving an invalid numeric value', async ({ page }) => {
   await expect(page.getByText('Введите корректное число.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Сохранить изменения' })).toBeDisabled();
 });
+
+test('shows profile axes, geology legend and confirmed water without mixing profiles', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Открыть синтетический пример' }).click();
+  const model = page.getByRole('region', { name: '3D модель' });
+  await expect(model.getByText('Отметка, м', { exact: true })).toBeVisible();
+  await expect(model.getByText('Расстояние вдоль профиля, м')).toBeVisible();
+  await expect(model.getByLabel('Условные обозначения').getByText('Пески разнозернистые')).toBeVisible();
+  await expect(model.getByText('Уровень воды', { exact: true })).toBeVisible();
+  await model.getByText('Данные модели в таблице').click();
+  await expect(model.getByRole('button', { name: 'DEMO-1' })).toBeVisible();
+  await expect(model.getByText('108', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /DEMO-1 Устье/ }).click();
+  await model.getByLabel('Профиль модели').selectOption({ label: 'Демонстрационный профиль 2' });
+  await expect(model.getByRole('button', { name: 'DEMO-2' })).toBeVisible();
+  await expect(model.getByRole('button', { name: 'DEMO-1' })).toHaveCount(0);
+  await expect(model.getByText('Неизвестный или непроверенный слой')).toBeVisible();
+});
+
+test('marks unconfirmed stations and water without inventing metric coordinates', async ({ page }) => {
+  await page.route('**/api/v1/jobs/*/result', async route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch(); const data = await response.json();
+    data.draft.profiles[0].wells[0].station_m.status = 'unknown';
+    data.draft.profiles[0].wells[0].station_m.value = null;
+    for (const well of data.draft.profiles[0].wells) { well.groundwater_elevation_m.status = 'candidate'; }
+    await route.fulfill({ json: data });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Открыть синтетический пример' }).click();
+  const model = page.getByRole('region', { name: '3D модель' });
+  await expect(model.getByText('Порядок скважин', { exact: true })).toBeVisible();
+  await expect(model.getByText(/условный порядок, не метры/)).toBeVisible();
+  await expect(model.getByText('Уровень воды', { exact: true })).toHaveCount(0);
+});
