@@ -15,6 +15,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 PRIMARY_TOLERANCE = 0.35
 TOLERANCES = (0.20, PRIMARY_TOLERANCE, 0.50)
 KIND_LABELS = {"contact": "Протяжённая граница", "local_mark": "Локальный штрих", "unknown": "Тип не записан"}
+PROFILE_COLUMN = "ID профиля"
 
 
 def _main_headers():
@@ -70,11 +71,47 @@ def _number_cell(number):
         return value
 
 
-def write_result(wells, output):
+def _write_profiles(book, profiles, wells):
+    with_names = any(p.get("name") for p in profiles)
+    sheet = _table(book, "Профили", [
+        PROFILE_COLUMN, "Поисковая линия", "Способ выделения", "X начало, пикс.", "Y начало, пикс.",
+        "X конец, пикс.", "Y конец, пикс.", "Число скважин", "Состояние области",
+    ] + (["Название области оператора"] if with_names else []),
+        [16, 24, 21, 17, 17, 17, 17, 16, 29] + ([29] if with_names else []))
+    sheet["B1"].comment = Comment("Обозначение поисковой линии на исходном листе. "
+                                  "Пустая ячейка означает, что оно не определено.", "GeoSurf")
+    for cell in ("F1", "G1"):
+        sheet[cell].comment = Comment("Правая и нижняя границы не входят в область.", "GeoSurf")
+    counts = Counter(w.get("profile_id") for w in wells)
+    lines = {}
+    for profile in profiles:
+        key = profile["id"]
+        if not key or key in lines:
+            raise ValueError(f"ID профиля должен быть непустым и уникальным: {key!r}")
+        lines[key] = profile["line"]
+        method = {"auto": "Автоматически", "manual": "Вручную"}[profile["method"]]
+        status = "Скважины найдены" if counts[key] else "Скважины не найдены"
+        _append(sheet, [key, lines[key], method, *profile["rect"], counts[key], status])
+        if profile.get("name"):
+            cell = sheet.cell(sheet.max_row, 10, profile["name"])
+            cell.data_type = "s"
+    for key, count in counts.items():
+        if key not in lines:
+            _append(sheet, [key, None, None, None, None, None, None, count, "Область не определена"])
+    sheet.auto_filter.ref = sheet.dimensions
+    return lines
+
+
+def write_result(wells, output, *, profiles=None):
     """Write all candidates from the raster. This operation never opens a reference."""
+    wells = list(wells)
+    scoped = profiles is not None or any(w.get("profile_id") is not None for w in wells)
+    profile_header = [PROFILE_COLUMN] if scoped else []
+    profile_width = [16] if scoped else []
     book = Workbook()
     book.remove(book.active)
-    main = _table(book, "Sheet1", _main_headers(), [16, 20, 23] + [21, 22] * 18 + [19, 19])
+    main = _table(book, "Sheet1", _main_headers() + ([PROFILE_COLUMN, "Поисковая линия"] if scoped else []),
+                  [16, 20, 23] + [21, 22] * 18 + [19, 19] + ([16, 24] if scoped else []))
     main.merge_cells("AN1:AO1")
     guide = "Все отметки и их координаты на оси скважины приведены на листе «Подошвы», включая записи после 18-й."
     if any(layer.get("kind") == "local_mark" for well in wells for layer in well["layers"]):
@@ -83,15 +120,17 @@ def write_result(wells, output):
     main["D1"].comment = Comment(guide, "GeoSurf")
     main["E1"].comment = Comment("Прототип измеряет подошвы слоёв. Литология не определялась.", "GeoSurf")
     main["AN1"].comment = Comment("Рудные интервалы в этом эксперименте не измерялись.", "GeoSurf")
+    shaft_header = "Ствол по порядку" if scoped else "Ствол слева"
     shafts = _table(book, "Скважины", [
-        "Ствол слева", "Номер скважины", "Устье, м абс.", "Глубина забоя, м", "Забой, м абс.",
+        shaft_header, "Номер скважины", "Устье, м абс.", "Глубина забоя, м", "Забой, м абс.",
         "Глубина воды, м", "Вода, м абс.", "X устья, пикс.", "Y устья, пикс.", "X забоя, пикс.",
         "Y забоя, пикс.", "Число подошв",
-    ], [13, 17, 18, 19, 18, 18, 18, 17, 17, 17, 17, 15])
+    ] + profile_header, [13, 17, 18, 19, 18, 18, 18, 17, 17, 17, 17, 15] + profile_width)
     layers = _table(book, "Подошвы", [
-        "Ствол слева", "Номер скважины", "Слой сверху", "X, пикс.", "Y, пикс.",
+        shaft_header, "Номер скважины", "Слой сверху", "X, пикс.", "Y, пикс.",
         "Глубина от устья, м", "Абсолютная отметка, м", "Тип признака",
-    ], [14, 18, 15, 15, 15, 23, 24, 26])
+    ] + profile_header, [14, 18, 15, 15, 15, 23, 24, 26] + profile_width)
+    lines = _write_profiles(book, profiles or [], wells) if scoped else {}
     mark_fill = PatternFill("solid", fgColor="FFF2CD")
     for slot, well in enumerate(wells, 1):
         number, collar = well["number"], well["collar_elevation"]
@@ -101,13 +140,18 @@ def write_result(wells, output):
         row = [_number_cell(number), collar, water_z]
         for layer in well["layers"][:18]:
             row.extend([layer["elevation"], None])
+        profile_id = well.get("profile_id")
+        suffix = [profile_id] if scoped else []
+        if scoped:
+            row.extend([None] * (41 - len(row)) + [profile_id, lines.get(profile_id)])
         _append(main, row)
         _append(shafts, [slot, number, collar, depth, bottom_z, water, water_z,
-                         *well["top"], *well["bottom"], len(well["layers"])])
+                         *well["top"], *well["bottom"], len(well["layers"]), *suffix])
         for i, layer in enumerate(well["layers"], 1):
             kind = layer.get("kind", "unknown")
             label = KIND_LABELS[kind]
-            _append(layers, [slot, number, i, layer["x"], layer["y"], layer["depth"], layer["elevation"], label])
+            _append(layers, [slot, number, i, layer["x"], layer["y"], layer["depth"], layer["elevation"], label,
+                             *suffix])
             if i <= 18:
                 cell = main.cell(slot + 1, 2 * i + 2)
                 cell.comment = Comment(f"{label}. На исходном изображении X = {layer['x']}, Y = {layer['y']} пикс.",
@@ -127,6 +171,16 @@ class _Well:
     bases: list = field(default_factory=list)
     kinds: list = field(default_factory=list)
     base_numbers: list = field(default_factory=list)
+    profile_id: str | None = None
+
+
+def _profile_column(headers):
+    return next((i for i, col in enumerate(headers) if col in (PROFILE_COLUMN, "profile_id")), None)
+
+
+def _profile_id(row, column):
+    value = row[column] if column is not None else None
+    return str(value) if value is not None else None
 
 
 def _read(path, *, predicted):
@@ -134,8 +188,12 @@ def _read(path, *, predicted):
     try:
         if predicted:
             wells = {}
-            for slot, number, collar, _, _, _, water_z, *_ in book["Скважины"].iter_rows(min_row=2, values_only=True):
-                wells[slot] = _Well(str(number) if number is not None else None, collar, water_z)
+            shaft_rows = iter(book["Скважины"].values)
+            column = _profile_column(next(shaft_rows))
+            for row in shaft_rows:
+                slot, number, collar, _, _, _, water_z, *_ = row
+                wells[slot] = _Well(str(number) if number is not None else None, collar, water_z,
+                                    profile_id=_profile_id(row, column))
             codes = {label: code for code, label in KIND_LABELS.items()}
             for slot, _, order, _, _, _, elevation, label in book["Подошвы"].iter_rows(
                 min_row=2, max_col=8, values_only=True
@@ -146,15 +204,20 @@ def _read(path, *, predicted):
                 wells[slot].kinds.append("unknown" if label is None else codes[label])
             return list(wells.values())
         sheet = book["Sheet1"]
-        if list(next(sheet.values))[:41] != _main_headers():
+        rows = iter(sheet.values)
+        headers = next(rows)
+        if list(headers[:41]) != _main_headers():
             raise ValueError("Заголовки Sheet1 эталона не совпадают с шаблоном")
+        column = _profile_column(headers)
         result = []
-        for number, collar, water_z, *pairs in sheet.iter_rows(min_row=2, values_only=True):
-            if number is None and collar is None and not any(value is not None for value in pairs):
+        for row in rows:
+            number, collar, water_z, *pairs = row[:41]
+            if all(value is None for value in row[:41]):
                 continue
             populated = [i for i in range(0, 36, 2) if pairs[i] is not None or pairs[i + 1] is not None]
             result.append(_Well(str(number) if number is not None else None, collar, water_z,
-                                bases=[pairs[i] for i in populated], base_numbers=[i // 2 + 1 for i in populated]))
+                                bases=[pairs[i] for i in populated], base_numbers=[i // 2 + 1 for i in populated],
+                                profile_id=_profile_id(row, column)))
         return result
     finally:
         book.close()
@@ -191,21 +254,33 @@ def _safe_paths(paths):
 
 def _evaluate(predictions, reference):
     """Align the same unique IDs and ordered layers for both report generations."""
-    by_id = defaultdict(list)
+    by_number = defaultdict(list)
+    by_profile = defaultdict(list)
     for index, well in enumerate(reference):
-        by_id[well.number].append(index)
+        by_number[well.number].append(index)
+        if well.profile_id is not None:
+            by_profile[well.profile_id, well.number].append(index)
     predicted_counts = Counter(w.number for w in predictions)
+    scoped_counts = Counter((w.profile_id, w.number) for w in predictions)
     used = set()
     rows = []
     matches = Counter()
     hits = {}
     for actual in predictions:
-        ids = by_id[actual.number]
-        if actual.number is None or predicted_counts[actual.number] != 1 or len(ids) != 1:
+        key = actual.profile_id, actual.number
+        indices = by_profile[key]
+        if indices:
+            unambiguous = scoped_counts[key] == 1 and len(indices) == 1
+        else:
+            # A legacy, unscoped reference can only establish a globally unique number.
+            indices = by_number[actual.number]
+            unambiguous = (predicted_counts[actual.number] == 1 and len(indices) == 1
+                           and reference[indices[0]].profile_id is None)
+        if actual.number is None or not unambiguous:
             status = "Нет пары по номеру" if actual.number is not None else "Номер не прочитан"
             rows.append((actual, None, status, ()))
             continue
-        index = ids[0]
+        index = indices[0]
         used.add(index)
         expected = reference[index]
         alignments = {t: match_bases(actual.bases, expected.bases, t) for t in TOLERANCES}
@@ -238,8 +313,8 @@ def _add_history(book, reference, previous, current_hits, current_counts, curren
             overview.cell(overview.max_row, column).number_format = "0.0%"
     missed = _table(book, "Прежние пропуски", [
         "Номер скважины", "Слой эталона", "Отметка эталона, м", "Новый прогон, ±0,35 м",
-        "Тип признака", "Новая отметка, м", "Разница результат − эталон, м", "Порядок скважины в эталоне",
-    ], [17, 15, 23, 26, 26, 22, 30, 18])
+        "Тип признака", "Новая отметка, м", "Разница результат − эталон, м", "Порядок скважины в эталоне", PROFILE_COLUMN,
+    ], [17, 15, 23, 26, 26, 22, 30, 18, 16])
     missed["H1"].comment = Comment("Порядковый номер скважины среди непустых записей эталона, "
                                    "начиная с 1. Различает повторяющиеся или отсутствующие номера.", "GeoSurf")
     for slot, well in enumerate(reference):
@@ -252,7 +327,7 @@ def _add_history(book, reference, previous, current_hits, current_counts, curren
                 row = ["Найдена", label, z, z - target]
             else:
                 row = ["Пропущена", None, None, None]
-            _append(missed, [well.number, well.base_numbers[j], target, *row, slot + 1])
+            _append(missed, [well.number, well.base_numbers[j], target, *row, slot + 1, well.profile_id])
     missed.auto_filter.ref = missed.dimensions
     return dict(predicted_bases=previous_total, matched=prior_tp, missed=n_reference - prior_tp,
                 extra=previous_total - prior_tp, matches_by_tolerance={f"{t:.2f}": previous_counts[t] for t in TOLERANCES},
@@ -273,12 +348,12 @@ def compare_result(result_path, reference_path, report_path, *, previous_path=No
     totals = _table(book, "Итог", ["Показатель", "Значение"], [54, 27])
     overview = _table(book, "По скважинам", [
         "Номер", "Статус", "Устье, результат, м", "Устье, эталон, м", "Вода, результат, м абс.",
-        "Вода, эталон, м абс.", "Найдено подошв", "В эталоне", "Совпало ±0,35 м", "Пропущено", "Лишние",
-    ], [17, 31, 23, 23, 24, 24, 17, 16, 19, 15, 15])
+        "Вода, эталон, м абс.", "Найдено подошв", "В эталоне", "Совпало ±0,35 м", "Пропущено", "Лишние", PROFILE_COLUMN,
+    ], [17, 31, 23, 23, 24, 24, 17, 16, 19, 15, 15, 16])
     detail = _table(book, "Сопоставление", [
         "Номер", "Статус", "Слой результата", "Слой эталона", "Отметка результата, м",
-        "Отметка эталона, м", "Разница результат − эталон, м", "Тип признака",
-    ], [17, 26, 19, 18, 25, 24, 30, 26])
+        "Отметка эталона, м", "Разница результат − эталон, м", "Тип признака", PROFILE_COLUMN,
+    ], [17, 26, 19, 18, 25, 24, 30, 26, 16])
     by_kind = _table(book, "По типу признака", [
         "Тип признака", "Кандидатов", "Совпало ±0,35 м", "Лишние", "Доля совпавших кандидатов",
     ], [26, 17, 20, 16, 25])
@@ -292,12 +367,13 @@ def compare_result(result_path, reference_path, report_path, *, previous_path=No
         a = actual.bases if actual else []
         b = expected.bases if expected else []
         number = (actual or expected).number
+        profile_id = (actual or expected).profile_id
         if actual and expected:
             collar_correct += _same_value(actual.collar, expected.collar)
             water_correct += _same_value(actual.water_z, expected.water_z)
         _append(overview, [number, status, actual.collar if actual else None, expected.collar if expected else None,
                            actual.water_z if actual else None, expected.water_z if expected else None,
-                           len(a), len(b), len(pairs), len(b) - len(pairs), len(a) - len(pairs)])
+                           len(a), len(b), len(pairs), len(b) - len(pairs), len(a) - len(pairs), profile_id])
         mapped = {j: i for i, j in pairs}
         matched_predictions = set(mapped.values())
         for j, z in enumerate(b):
@@ -308,13 +384,13 @@ def compare_result(result_path, reference_path, report_path, *, previous_path=No
                 kind = actual.kinds[i]
                 matched_kinds[kind] += 1
                 _append(detail, [number, "Совпала", actual.base_numbers[i], expected.base_numbers[j],
-                                 a[i], z, error, KIND_LABELS[kind]])
+                                 a[i], z, error, KIND_LABELS[kind], profile_id])
             else:
-                _append(detail, [number, "Пропущена", None, expected.base_numbers[j], None, z, None])
+                _append(detail, [number, "Пропущена", None, expected.base_numbers[j], None, z, None, None, profile_id])
         for i, z in enumerate(a):
             if i not in matched_predictions:
                 _append(detail, [number, "Лишняя", actual.base_numbers[i], None, z, None, None,
-                                 KIND_LABELS[actual.kinds[i]]])
+                                 KIND_LABELS[actual.kinds[i]], profile_id])
     n_found = sum(len(w.bases) for w in predictions)
     n_ref = sum(len(w.bases) for w in reference)
     n_matched = matches[PRIMARY_TOLERANCE]

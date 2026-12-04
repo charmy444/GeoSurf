@@ -1,4 +1,4 @@
-"""Image-only geometry for the single-profile CLI experiment. Points are original (x, y) pixels."""
+"""Image-only geometry within an individual cross-section panel, in local (x, y) pixels."""
 
 import cv2
 import numpy as np
@@ -32,6 +32,8 @@ def _markers(ink, xs, start, stop, radius):
 
 def detect_axes(image):
     """Detect near-vertical shafts with a transverse collar and bottom tick."""
+    if min(image.shape[:2]) < 8:
+        return []
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     h, w = gray.shape
     segments = cv2.createLineSegmentDetector().detect(gray)[0]
@@ -164,3 +166,10 @@ def labelled_datums(image, axes):
             if len(letters) >= 3 and min(box[0] for box in letters) < size / 2:
                 result.append(int(y))
     return result
+
+
+def detect_profile_axes(image):
+    """Find shafts within one profile, including thin axes interrupted by colored logs."""
+    from .prototype_axis_labels import complete_axes
+
+    return complete_axes(image, detect_axes(image))
