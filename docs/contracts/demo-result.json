@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "source": {
-    "filename": "synthetic-geo-demo.jpg",
+    "filename": "synthetic-geo-demo.png",
     "width_px": 1024,
     "height_px": 680
   },
@@ -107,7 +107,7 @@
         {
           "well_id": "wl_demo_1",
           "number": {
-            "value": "ДЕМО-1",
+            "value": "DEMO-1",
             "status": "recognized",
             "evidence": [
               {
@@ -118,7 +118,7 @@
                     "y": 100
                   }
                 ],
-                "raw_text": "ДЕМО-1"
+                "raw_text": "DEMO-1"
               }
             ]
           },
@@ -497,7 +497,7 @@
         {
           "well_id": "wl_demo_3",
           "number": {
-            "value": "ДЕМО-3",
+            "value": "DEMO-3",
             "status": "recognized",
             "evidence": [
               {
@@ -508,7 +508,7 @@
                     "y": 90
                   }
                 ],
-                "raw_text": "ДЕМО-3"
+                "raw_text": "DEMO-3"
               }
             ]
           },
@@ -828,7 +828,7 @@
         {
           "well_id": "wl_demo_2",
           "number": {
-            "value": "ДЕМО-2",
+            "value": "DEMO-2",
             "status": "recognized",
             "evidence": [
               {
@@ -839,7 +839,7 @@
                     "y": 420
                   }
                 ],
-                "raw_text": "ДЕМО-2"
+                "raw_text": "DEMO-2"
               }
             ]
           },

@@ -1,0 +1,21 @@
+{
+  "profiles": [
+    {
+      "profile_id": "pr_demo_1",
+      "name": "Профиль 1",
+      "rect_px": {"x": 20, "y": 20, "width": 480, "height": 280},
+      "wells": [
+        {"well_id": "wl_demo_1", "axis_px": [{"x": 140, "y": 120}, {"x": 140, "y": 280}]}
+      ],
+      "contours": [
+        {"candidate_id": "ore_demo_high", "kind": "ore", "points_px": [{"x": 110, "y": 170}, {"x": 165, "y": 185}, {"x": 130, "y": 205}]},
+        {"candidate_id": "ore_demo_low", "kind": "ore", "points_px": [{"x": 110, "y": 220}, {"x": 165, "y": 230}, {"x": 130, "y": 240}]}
+      ]
+    }
+  ],
+  "rois": [
+    {"roi_id": "roi_demo_collar", "profile_id": "pr_demo_1", "well_id": "wl_demo_1", "rect_px": {"x": 125, "y": 105, "width": 45, "height": 16}, "role": "mouth_elevation"},
+    {"roi_id": "roi_demo_high", "profile_id": "pr_demo_1", "well_id": "wl_demo_1", "candidate_id": "ore_demo_high", "rect_px": {"x": 130, "y": 175, "width": 25, "height": 14}, "role": "ore_pattern"},
+    {"roi_id": "roi_demo_low", "profile_id": "pr_demo_1", "well_id": "wl_demo_1", "candidate_id": "ore_demo_low", "rect_px": {"x": 130, "y": 221, "width": 25, "height": 12}, "role": "ore_pattern"}
+  ]
+}

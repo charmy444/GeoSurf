@@ -2,19 +2,22 @@
 
 Это план проверок для реализации. Сейчас доступен один исходный пример, а эталонный датасет в материалах кейса указан как TBD. Числа 98%, 95% и 30 задают цели кейса и оценки. Результаты замеров будут зафиксированы после появления рабочего конвейера и размеченных данных.
 
-## Что запускаем после реализации
+## Проверки каркаса и следующих задач
 
 ```bash
-python -m pytest -q
+uv sync --locked --extra dev --python 3.12
+npm --prefix frontend ci
+uv run --locked --extra dev python -m pytest -q
 npm --prefix frontend run check
 npm --prefix frontend run build
-npm --prefix frontend run test:e2e
+npm --prefix frontend exec -- playwright install chromium
+uv run --locked --extra dev npm --prefix frontend run test:e2e
 ```
 
-Команда запуска локального сервера для ручного прогона:
+Можно использовать уже установленный Chrome, указав абсолютный путь к исполняемому файлу в `GEOSURF_E2E_BROWSER_PATH`. Браузерный сценарий сам собирает frontend и запускает mock-сервер на порту 8765. Команда ручного прогона после сборки:
 
 ```bash
-python -m uvicorn geosurf.app:app --app-dir backend --host 127.0.0.1 --port 8000
+GEOSURF_MODE=mock uv run --locked --extra dev python -m uvicorn geosurf.app:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
 | Где | Что покрыть | Ответственный |
