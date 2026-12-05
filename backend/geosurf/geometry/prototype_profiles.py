@@ -5,6 +5,7 @@ import numpy as np
 
 from .prototype import _runs, detect_axes
 from .prototype_ocr import header_pairs
+from .prototype_titles import title_rects
 
 
 def _preview(image):
@@ -50,11 +51,8 @@ def _whitespace(signal, start, stop, minimum, noise, *, last=False, detail=None)
     return (left + right) // 2
 
 
-def _panels_on_page(page):
+def _panels_by_whitespace(page, anchors):
     h, w = page.shape[:2]
-    anchors = [(x, y, digits.shape[0]) for x, y, digits, _ in header_pairs(page)]
-    if not anchors:
-        anchors = [(x, y, max(5, (by-y)/35)) for (x,y), (_,by) in detect_axes(page)]
     if len(anchors) < 2:
         return [(0, 0, w, h)]
     gray, scale = _preview(page)
@@ -103,6 +101,91 @@ def _panels_on_page(page):
         for x0,x1 in zip(cuts,cuts[1:]):
             rects.append((round(x0/scale), round(upper/scale), w if x1==width else round(x1/scale),
                           h if lower==height else round(lower/scale)))
+    return rects
+
+
+def _panels_by_title(image, anchors):
+    """Split a shared region only when each heading identifies a distinct drawing."""
+    titles = title_rects(image)
+    if len(titles) < 2 or len(titles) > len(anchors):
+        return []
+    gray, scale = _preview(image)
+    height, width = gray.shape
+    titles = [tuple(round(v * scale) for v in rect) for rect in titles]
+    collars = [(round(x * scale), round(y * scale)) for x, y in anchors]
+    font = max(2, round(np.median([b - t for _, t, _, b in titles])))
+    ink = (gray < 242).astype("uint8")
+    # Join neighbouring strokes in a drawing, keeping nearby drawings independent.
+    kernel = max(3, round(.7 * font) | 1)
+    joined = cv2.dilate(ink, np.ones((kernel, kernel), np.uint8))
+    _, _, stats, _ = cv2.connectedComponentsWithStats(joined)
+    bodies = [(x, y, x + w, y + h) for x, y, w, h, _ in stats[1:].tolist()
+              if w >= 5 * font and h >= 4 * font and (w < width or h < height)
+              and any(x <= cx < x + w and y - 5 * font <= cy < y + h for cx, cy in collars)]
+    crops = []
+    for left, top, right, bottom in titles:
+        center = (left + right) / 2
+        nearby = [body for body in bodies if body[0] <= center < body[2]
+                  and top - 3 * font <= body[1] <= bottom + 10 * font]
+        if len(nearby) != 1:
+            return []
+        l, t, r, b = nearby[0]
+        crops.append((min(left, l), min(top, t), max(right, r), b))
+
+    # A paired label from a stamp can resemble a collar. An unassigned label
+    # with a vertical stroke below it may be an untitled section: keep the old layout.
+    for x, y in collars:
+        if any(l <= x < r and t <= y < b for l, t, r, b in crops):
+            continue
+        half_width = font // 2
+        strip = ink[y + font:y + 12 * font, max(0, x - half_width):x + half_width + 1]
+        if any(stop - start >= 3 * font for start, stop in _runs(strip.any(axis=1))):
+            return []
+    padded = []
+    for index, (l, t, r, b) in enumerate(crops):
+        left, top, right = max(0, l - font), max(0, t - 3 * font), min(width, r + font)
+        for other_left, other_top, other_right, other_bottom in crops[:index] + crops[index + 1:]:
+            if other_right <= l:
+                left = max(left, (other_right + l) // 2)
+            elif r <= other_left:
+                right = min(right, (r + other_left) // 2)
+            elif other_bottom <= t:
+                top = max(top, other_bottom)
+            elif other_top < b:
+                return []
+        padded.append((left, top, right, b))
+    # A sheet frame below the plan would otherwise extend a crop to the page edge.
+    bottom_border = np.flatnonzero(ink[-font:].mean(axis=1) > .8)
+    page_end = height - font + int(bottom_border[0]) if bottom_border.size else height
+    panels = []
+    for l, t, r, b in padded:
+        limit = min((top for left, top, right, _ in padded if top >= b and left < r and l < right),
+                    default=max(b, page_end))
+        # Include the horizontal plan and its labels below the section when present.
+        end = b
+        for start, stop in _runs(ink[b:limit, l:r].any(axis=1)):
+            if b + start - end > 5 * font:
+                break
+            end = b + stop
+        lower = min(limit, end + font)
+        panels.append((max(0, round(l / scale)), max(0, round(t / scale)),
+                       min(image.shape[1], round(r / scale)), min(image.shape[0], round(lower / scale))))
+    return panels
+
+
+def _panels_on_page(page):
+    anchors = [(x, y, digits.shape[0]) for x, y, digits, _ in header_pairs(page)]
+    if not anchors:
+        anchors = [(x, y, max(5, (by - y) / 35)) for (x, y), (_, by) in detect_axes(page)]
+    rects = []
+    for rect in _panels_by_whitespace(page, anchors):
+        x, y, r, b = rect
+        local = [(cx - x, cy - y) for cx, cy, _ in anchors if x <= cx < r and y <= cy < b]
+        split = _panels_by_title(page[y:b, x:r], local) if len(local) >= 2 else []
+        if split:
+            rects.extend((x + l, y + t, x + right, y + bottom) for l, t, right, bottom in split)
+        else:
+            rects.append(rect)
     return rects
 
 

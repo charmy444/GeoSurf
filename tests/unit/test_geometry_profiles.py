@@ -1,9 +1,11 @@
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
 
 from geosurf.geometry.prototype_cli import extract_sheet
-from geosurf.geometry.prototype_profiles import detect_profile_rects, hinted_regions
+from geosurf.geometry.prototype_profiles import _panels_by_title, detect_profile_rects, hinted_regions
 
 
 def _draw_panel(image, left, top, right, centers):
@@ -33,6 +35,45 @@ def test_one_frame_with_two_rows_and_disconnected_lower_fragment():
     assert 400 < left[2] == right[0] < 449
     assert top == (0, 0, 1200, left[1])
     assert left[1] == right[1] and right[2:] == (1200, 800)
+
+
+def _staggered_drawings():
+    image = np.full((980, 1520, 3), 255, dtype=np.uint8)
+    title = cv2.imread(str(Path(__file__).parents[1] / "fixtures/geometry-line-heading.png"))
+    panels = [(30, 20, 600, 540, (100, 520)), (710, 32, 1470, 278, (790, 1310)),
+              (850, 330, 1430, 731, (930, 1350)), (40, 588, 690, 935, (130, 580))]
+    for left, y, right, bottom, centers in panels:
+        tx = (right + left - title.shape[1]) // 2
+        image[y:y+title.shape[0], tx:tx+title.shape[1]] = title
+        _draw_panel(image, left, y+28, right, centers)
+        for x in range(left, right, 16):
+            cv2.line(image, (x, y+113), (x, bottom), (150,)*3)
+        cv2.line(image, (left, bottom), (right, bottom), (100,)*3)
+    # The gap in the first drawing is crossed by a single continuous datum.
+    cv2.rectangle(image, (205, 132), (345, 528), (255,)*3, -1)
+    cv2.line(image, (30, 200), (600, 200), (90,)*3)
+    return image, panels
+
+
+def test_staggered_drawings_with_repeated_line_title_and_an_internal_gap():
+    image, panels = _staggered_drawings()
+    result = detect_profile_rects(image)
+    assert len(result) == len(panels)
+    for (l, t, r, b), (left, y, right, bottom, _) in zip(result, panels):
+        assert l <= left < right < r and t <= y + 3 < bottom < b
+    for i, (l, t, r, b) in enumerate(result):
+        assert all(r <= ol or ore <= l or b <= ot or ob <= t for ol, ot, ore, ob in result[i+1:])
+
+
+def test_unassigned_header_only_vetoes_split_when_a_shaft_is_visible():
+    image, panels = _staggered_drawings()
+    anchors = [(x, y+64) for _, y, _, _, centers in panels for x in centers]
+    # Copy an underlined label below the right-hand plan as a stamp lookalike.
+    image[800:865, 1210:1290] = image[48:113, 60:140]
+    anchors.append((1250, 836))
+    assert len(_panels_by_title(image, anchors)) == 4
+    cv2.line(image, (1250, 877), (1250, 970), (80,)*3)
+    assert _panels_by_title(image, anchors) == []
 
 
 def test_manual_panels_keep_original_coordinates_and_independent_depths(monkeypatch):

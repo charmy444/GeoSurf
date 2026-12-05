@@ -76,6 +76,26 @@ def _title_prefix(labels, boxes):
     return holes(masks[1]) >= 1 and holes(masks[3]) == 0
 
 
+def _title_runs(gray):
+    for labels, boxes in _text_runs(gray):
+        if _title_prefix(labels, boxes):
+            yield boxes
+
+
+def title_rects(image):
+    """Locate individual printed headings, retaining repeated line numbers by position."""
+    h, w = image.shape[:2]
+    scale = min(1.3, 3200 / max(w, h))
+    size = (max(1, round(w * scale)), max(1, round(h * scale)))
+    resized = cv.resize(image, size, interpolation=cv.INTER_AREA if scale < 1 else cv.INTER_CUBIC)
+    rects = []
+    for boxes in _title_runs(resized.max(axis=2)):
+        rect = (boxes[0][0], min(b[1] for b in boxes), boxes[-1][0] + boxes[-1][2],
+                max(b[1] + b[3] for b in boxes))
+        rects.append(tuple(round(v / scale) for v in rect))
+    return sorted(rects, key=lambda rect: (rect[1], rect[0]))
+
+
 def read_line_title(image, axes):
     """Return a literal heading, or None when absent or ambiguous in this panel."""
     if not axes:
@@ -85,9 +105,7 @@ def read_line_title(image, axes):
         return None
     gray = image[:top].max(axis=2)
     headings = set()
-    for labels, boxes in _text_runs(gray):
-        if not _title_prefix(labels, boxes):
-            continue
+    for boxes in _title_runs(gray):
         digits = boxes[14:]
         x = min(b[0] for b in digits)
         y = min(b[1] for b in digits)
