@@ -83,6 +83,10 @@
 
           <div class="results-grid">
             <div class="card file-summary">
+              <figure class="section-preview">
+                <figcaption>Разрез</figcaption>
+                <button class="preview-open" type="button" aria-label="Увеличить загруженный разрез"><img id="preview-image" alt="Загруженный геологический разрез"></button>
+              </figure>
               <div class="file-actions">
                 <span id="file-format" class="file-badge" aria-hidden="true"></span>
                 <div class="file-details">
@@ -92,11 +96,11 @@
                 <button id="replace" class="button secondary" type="button">Загрузить другой файл</button>
                 <p id="replace-error" class="error" role="alert"></p>
               </div>
-              <figure class="section-preview">
-                <figcaption>Разрез</figcaption>
-                <button class="preview-open" type="button" aria-label="Увеличить загруженный разрез"><img id="preview-image" alt="Загруженный геологический разрез"></button>
-              </figure>
             </div>
+            <section class="card model-card" aria-label="3D-модель">
+              <img src="./assets/model-preview.png" alt="Иллюстрация 3D-модели геологического разреза">
+              <div class="model-card-actions"><button class="button model-action" type="button">Открыть 3D-модель</button></div>
+            </section>
 
             <section class="card result-panel" aria-labelledby="table-title">
               <div class="panel-heading">
@@ -125,7 +129,6 @@
             </section>
 
           </div>
-          <button class="button model-action" type="button">Открыть 3D-модель</button>
         </section>
 
         <section id="history-screen" aria-labelledby="history-title" hidden>
@@ -149,9 +152,13 @@
           </div>
           <div class="example-layout">
             <div class="card example-image-card">
-              <h2>Разрез_1</h2>
               <button class="preview-open" type="button" aria-label="Увеличить разрез_1"><img src="./example-assets/razrez-1.jpg" alt="Геологический разрез Разрез_1"></button>
+              <h2>Разрез_1</h2>
             </div>
+            <section class="card model-card" aria-label="3D-модель">
+              <img src="./assets/model-preview.png" alt="Иллюстрация 3D-модели геологического разреза">
+              <div class="model-card-actions"><button class="button model-action" type="button">Открыть 3D-модель</button></div>
+            </section>
             <section class="card result-panel" aria-labelledby="example-table-title">
               <div class="panel-heading">
                 <h2 id="example-table-title">Данные таблицы</h2>
@@ -167,7 +174,6 @@
               </div>
             </section>
           </div>
-          <button class="button model-action" type="button">Открыть 3D-модель</button>
         </section>
 
         <input id="file-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>

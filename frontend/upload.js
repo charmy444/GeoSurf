@@ -266,6 +266,12 @@ function renderExample() {
 }
 
 renderExample();
+document.querySelectorAll('.file-summary, .example-image-card').forEach(card => {
+  card.addEventListener('click', event => {
+    if (event.target.closest('button, a, input')) return;
+    card.querySelector('.preview-open').click();
+  });
+});
 function sizeTablePreview(wrapper) {
   const table = wrapper.querySelector('table');
   const header = table?.tHead;
