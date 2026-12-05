@@ -9,10 +9,12 @@
   <meta name="theme-color" content="#e8eff6">
   <title>GeoSurf — загрузка разреза</title>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./assets/motion/serega-gentle.css">
   <script src="./example-assets/razrez-1.js" defer></script>
   <script src="./viewer/filename.js" defer></script>
   <script src="./job-client.js" defer></script>
   <script src="./upload.js" defer></script>
+  <script type="module" src="./assets/motion/reveals.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace">К содержимому</a>
@@ -56,7 +58,7 @@
         <section id="upload-screen" class="hero" aria-labelledby="page-title" data-enter>
           <div class="wrap">
             <div class="page-head">
-              <h1 id="page-title" tabindex="-1">Загрузите разрез<span class="accent" aria-hidden="true">.</span></h1>
+              <h1 id="page-title" tabindex="-1"><span data-gentle>Загрузите разрез</span><span class="accent" aria-hidden="true">.</span></h1>
               <p>Откройте изображение геологического разреза.</p>
             </div>
 
@@ -84,7 +86,7 @@
 
         <section id="result-screen" aria-labelledby="result-title" hidden>
           <div class="page-head">
-            <h1 id="result-title" tabindex="-1">Ваши данные<span class="accent" aria-hidden="true">.</span></h1>
+            <h1 id="result-title" tabindex="-1"><span data-gentle>Ваши данные</span><span class="accent" aria-hidden="true">.</span></h1>
             <p>Изображение и рабочие материалы проекта.</p>
           </div>
 
@@ -151,7 +153,7 @@
 
         <section id="history-screen" aria-labelledby="history-title" hidden>
           <div class="page-head">
-            <h1 id="history-title" tabindex="-1">История<span class="accent" aria-hidden="true">.</span></h1>
+            <h1 id="history-title" tabindex="-1"><span data-gentle>История</span><span class="accent" aria-hidden="true">.</span></h1>
             <p>Недавно открытые файлы.</p>
           </div>
           <div class="history-card">
@@ -163,7 +165,7 @@
 
         <section id="example-screen" aria-labelledby="example-title" hidden>
           <div class="page-head">
-            <h1 id="example-title" tabindex="-1">Пример разреза<span class="accent" aria-hidden="true">.</span></h1>
+            <h1 id="example-title" tabindex="-1"><span data-gentle>Пример разреза</span><span class="accent" aria-hidden="true">.</span></h1>
             <p>Разрез_1 и данные из исходной таблицы.</p>
           </div>
           <div class="example-layout">
