@@ -310,6 +310,7 @@ h1 {
 .image-dialog-view img { display: block; width: 100%; height: auto; }
 .image-dialog-view.is-zoomed img { width: 200%; max-width: none; }
 .example-download { display: inline-flex; align-items: center; text-decoration: none; }
+.button.secondary.example-download:hover { background: #d7e8f5; border-color: #9ebed5; color: #193d5e; }
 .example-hint { margin: -8px 0 16px; color: var(--muted); font-size: 13px; }
 .example-table th { min-width: 150px; white-space: normal; vertical-align: top; }
 .example-table td { min-width: 150px; padding: 10px 13px; border-bottom: 1px solid #e6e2de; vertical-align: top; }
