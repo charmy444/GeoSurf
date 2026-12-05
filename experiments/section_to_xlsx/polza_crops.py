@@ -4,6 +4,7 @@ import argparse
 from dataclasses import asdict
 import json
 from pathlib import Path
+import re
 import subprocess
 import time
 import urllib.error
@@ -15,16 +16,31 @@ from polza_legend import PROMPT, image_part, load_key, prepare_rows
 from spike import export
 
 
+def extract_legend_numbers(text):
+    """Only accept a number tied to the legend reference, never the title block."""
+    pattern = re.compile(
+        r'(?:условн\w*|ycno\w*)\s+(?:обознач\w*|o603\w*)'
+        r'[^\d]{0,40}?(?:прил(?:ожени[ея])?|pus|puc|npun)[.\s№:]*([0-9]{1,3})\b([^\n]*)',
+        re.IGNORECASE,
+    )
+    numbers = set()
+    for match in pattern.finditer(text):
+        numbers.add(int(match.group(1)))
+        numbers.update(int(n) for n in re.findall(r'\b\d+\b', match.group(2)))
+    return numbers
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--image', required=True, type=Path)
-    p.add_argument('--legend', required=True, type=Path)
+    p.add_argument('--legend', type=Path, help='явная легенда вместо автоматического выбора')
+    p.add_argument('--legend-dir', type=Path, default=Path('outputs/legend_catalog'))
     p.add_argument('--output-dir', required=True, type=Path)
     p.add_argument('--model', default='openai/gpt-6.1-terra')
     p.add_argument('--prepare-only', action='store_true')
     args = p.parse_args()
-    if not args.image.is_file() or not args.legend.is_file():
-        p.error('Разрез или легенда не найдены')
+    if not args.image.is_file() or (args.legend and not args.legend.is_file()):
+        p.error('Разрез или указанная легенда не найдены')
     if args.output_dir.exists():
         p.error('Каталог результата уже существует; укажите новый')
     if not args.prepare_only and not load_key():
@@ -42,7 +58,20 @@ def main():
     except (OSError, subprocess.SubprocessError):
         ocr = 'OCR недоступен или не завершился.'
     (args.output_dir/'legend_ocr.txt').write_text(ocr, encoding='utf-8')
-    print('OCR ссылки на легенду сохранён; выбранная легенда задана явно и должна быть проверена.', flush=True)
+    numbers = extract_legend_numbers(ocr)
+    if args.legend:
+        legend = args.legend
+        print(f'Легенда задана вручную: {legend}; OCR нашёл ссылки: {sorted(numbers)}', flush=True)
+    elif len(numbers) != 1:
+        raise SystemExit(f'Не удалось однозначно определить ссылку на легенду: {sorted(numbers)}. '
+                         f'Запрос не отправлен. Проверьте {args.output_dir}/legend_reference.png и legend_ocr.txt; '
+                         'можно повторить с --legend и новой папкой результата.')
+    else:
+        number = next(iter(numbers))
+        legend = args.legend_dir / f'appendix-{number}.jpg'
+        if not legend.is_file():
+            raise SystemExit(f'Найдена ссылка на приложение {number}, но файла {legend} нет. Запрос не отправлен.')
+        print(f'OCR: приложение {number}; выбрана легенда {legend}. Сверьте номер и комплект.', flush=True)
     axes = detect_axes(image)
     all_axes = list(axes.candidates) + list(axes.review)
     all_axes.sort(key=lambda a: (a.y_start//max(1,image.height//4), a.x_start))
@@ -70,7 +99,7 @@ def main():
         return
     prompt = PROMPT + '''\nИзображения идут так: сначала полный разрез, затем предоставленная легенда, далее нумерованные фрагменты кандидатов. Фрагменты могут повторяться, содержать не скважину или не охватить все скважины. Независимо проверь полный разрез, в том числе отдельно расположенные части; объедини результат без дубликатов, не ограничивайся кандидатами. Обрабатывай все скважины. Учитывай только реальные контакты пород: пересечение ствола с каротажной кривой, цветом, условным знаком, горизонтальной отметкой или контуром оруденения не является сменой слоя. На каждой скважине посчитай именно слои от устья до забоя. Если сомневаешься в числе слоёв или породе, сохрани варианты в notes и не придумывай. Легенда выбрана извне и может быть неверной; проверь соответствие. Укажи в notes пропуски и сомнения. Не применяй горизонтальный масштаб к вертикали.''' 
     content = [{'type':'text','text':prompt}, {'type':'text','text':'Полный разрез'}, image_part(args.image),
-               {'type':'text','text':'Легенда, кандидат'}, image_part(args.legend)]
+               {'type':'text','text':'Легенда, кандидат'}, image_part(legend)]
     for index,path in enumerate(crop_paths,1):
         content.extend([{'type':'text','text':f'Кандидат {index}'},image_part(path)])
     body = {'model':args.model,'messages':[{'role':'user','content':content}],
