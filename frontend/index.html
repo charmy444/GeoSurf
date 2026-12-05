@@ -6,11 +6,14 @@
   <meta name="description" content="Откройте изображение геологического разреза в GeoSurf.">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
-  <meta name="theme-color" content="#e4dfd9">
+  <meta name="theme-color" content="#e8eff6">
   <title>GeoSurf — загрузка разреза</title>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./motion/serega-emotional.css">
+  <link rel="stylesheet" href="./motion/serega-gentle.css">
   <script src="./example-assets/razrez-1.js" defer></script>
   <script src="./upload.js" defer></script>
+  <script type="module" src="./motion/reveals.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace">К содержимому</a>
@@ -45,7 +48,7 @@
         <section id="upload-screen" class="hero" aria-labelledby="page-title" data-enter>
           <div class="wrap">
             <div class="page-head">
-              <h1 id="page-title" tabindex="-1">Загрузите разрез<span class="accent" aria-hidden="true">.</span></h1>
+              <h1 id="page-title" tabindex="-1"><span data-gentle>Загрузите разрез</span><span class="accent" aria-hidden="true">.</span></h1>
               <p>Откройте изображение геологического разреза.</p>
             </div>
 
@@ -91,7 +94,7 @@
               </div>
               <figure class="section-preview">
                 <figcaption>Разрез</figcaption>
-                <img id="preview-image" alt="Загруженный геологический разрез">
+                <button class="preview-open" type="button" aria-label="Увеличить загруженный разрез"><img id="preview-image" alt="Загруженный геологический разрез"></button>
               </figure>
             </div>
 
@@ -121,8 +124,8 @@
             <section class="card result-panel model-panel" aria-labelledby="model-title">
               <h2 id="model-title">3D-модель</h2>
               <div class="model-empty">
-                <p>Модель будет доступна после обработки изображения.</p>
-                <button class="button" type="button" disabled>Открыть 3D-модель</button>
+                <p>Модель пока не подключена.</p>
+                <button class="button" type="button">Открыть 3D-модель</button>
               </div>
             </section>
           </div>
@@ -150,7 +153,7 @@
           <div class="example-layout">
             <div class="card example-image-card">
               <h2>Разрез_1</h2>
-              <img src="./example-assets/razrez-1.jpg" alt="Геологический разрез Разрез_1">
+              <button class="preview-open" type="button" aria-label="Увеличить разрез_1"><img src="./example-assets/razrez-1.jpg" alt="Геологический разрез Разрез_1"></button>
             </div>
             <section class="card result-panel" aria-labelledby="example-table-title">
               <div class="panel-heading">
@@ -164,7 +167,7 @@
               </div>
             </section>
             <section class="card result-panel model-panel" aria-labelledby="example-model-title">
-              <h2 id="example-model-title">3D-модель</h2>
+              <h2 id="example-model-title"><span data-emotional>3D-модель</span></h2>
               <div class="model-empty">
                 <p>Модель пока не подключена.</p>
                 <button class="button" type="button">Открыть 3D-модель</button>
@@ -183,5 +186,15 @@
       <span>Авиахакатон</span>
     </footer>
   </div>
+  <dialog class="image-dialog" aria-labelledby="image-dialog-title">
+    <div class="image-dialog-header">
+      <h2 id="image-dialog-title">Разрез</h2>
+      <div class="image-dialog-actions">
+        <button class="button secondary" type="button" id="image-zoom" aria-pressed="false">Увеличить</button>
+        <button class="button secondary" type="button" id="image-close">Закрыть</button>
+      </div>
+    </div>
+    <div class="image-dialog-view"><img id="image-dialog-image" alt="Увеличенный геологический разрез"></div>
+  </dialog>
 </body>
 </html>

@@ -15,6 +15,10 @@ const uploadError = document.querySelector('#file-error');
 const replaceError = document.querySelector('#replace-error');
 const status = document.querySelector('#file-status');
 const exampleDownload = document.querySelector('.example-download');
+const imageDialog = document.querySelector('.image-dialog');
+const dialogImage = document.querySelector('#image-dialog-image');
+const imageZoom = document.querySelector('#image-zoom');
+const imageView = document.querySelector('.image-dialog-view');
 const formats = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const historyKey = 'geosurf-file-history';
@@ -232,6 +236,25 @@ function renderExample() {
 }
 
 renderExample();
+document.querySelectorAll('.preview-open').forEach(button => {
+  button.addEventListener('click', () => {
+    const image = button.querySelector('img');
+    if (!image.src) return;
+    dialogImage.src = image.src;
+    dialogImage.alt = image.alt;
+    imageView.classList.remove('is-zoomed');
+    imageZoom.setAttribute('aria-pressed', 'false');
+    imageZoom.textContent = 'Увеличить';
+    imageDialog.showModal();
+  });
+});
+imageZoom.addEventListener('click', () => {
+  const zoomed = imageView.classList.toggle('is-zoomed');
+  imageZoom.setAttribute('aria-pressed', String(zoomed));
+  imageZoom.textContent = zoomed ? 'Уменьшить' : 'Увеличить';
+});
+document.querySelector('#image-close').addEventListener('click', () => imageDialog.close());
+imageDialog.addEventListener('click', event => { if (event.target === imageDialog) imageDialog.close(); });
 exampleDownload.addEventListener('click', () => {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   exampleDownload.classList.remove('is-downloading');
