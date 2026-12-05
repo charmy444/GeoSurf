@@ -79,8 +79,8 @@ body { margin: 0; }
 .current-section {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 15px;
+  gap: 13px;
+  padding: 12px 14px;
   border-radius: 9px;
   background: #f8f6f4;
   font-size: 15px;
@@ -93,24 +93,12 @@ body { margin: 0; }
 }
 
 .home-icon {
-  width: 14px;
-  height: 12px;
-  border: 1.5px solid currentColor;
-  border-top: 0;
-  position: relative;
-  margin: 4px 2px 0;
-}
-
-.home-icon::before {
-  content: "";
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  left: .5px;
-  top: -5px;
-  border-top: 1.5px solid;
-  border-left: 1.5px solid;
-  transform: rotate(45deg);
+  width: 19px;
+  height: 19px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
 }
 
 main { min-width: 0; padding-block: 52px 44px; }
