@@ -4,22 +4,87 @@ const replace = document.querySelector('#replace');
 const dropZone = document.querySelector('#drop-zone');
 const uploadScreen = document.querySelector('#upload-screen');
 const resultScreen = document.querySelector('#result-screen');
+const historyScreen = document.querySelector('#history-screen');
+const historyList = document.querySelector('#history-list');
+const historyEmpty = document.querySelector('#history-empty');
+const navigation = document.querySelectorAll('.nav-link');
 const previewImage = document.querySelector('#preview-image');
 const uploadError = document.querySelector('#file-error');
 const replaceError = document.querySelector('#replace-error');
 const status = document.querySelector('#file-status');
 const formats = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+const historyKey = 'geosurf-file-history';
+const historyLimit = 50;
 
 let currentUrl;
 let latestSelection = 0;
 let dragDepth = 0;
+let unsavedHistory;
 
-function showScreen(showResult) {
-  uploadScreen.hidden = showResult;
-  resultScreen.hidden = !showResult;
-  document.title = showResult ? 'GeoSurf — ваши данные' : 'GeoSurf — загрузка разреза';
-  document.querySelector(showResult ? '#result-title' : '#page-title').focus({ preventScroll: true });
-  window.scrollTo(0, 0);
+function readHistory() {
+  if (unsavedHistory) return unsavedHistory;
+  try {
+    const records = JSON.parse(localStorage.getItem(historyKey) || '[]');
+    if (!Array.isArray(records)) return [];
+    return records.filter(record =>
+      typeof record?.name === 'string' &&
+      Number.isFinite(record.date) &&
+      Math.abs(record.date) <= 8.64e15
+    ).slice(0, historyLimit);
+  } catch {
+    return [];
+  }
+}
+
+function recordFile(name) {
+  const records = [{ name, date: Date.now() }, ...readHistory()].slice(0, historyLimit);
+  try {
+    localStorage.setItem(historyKey, JSON.stringify(records));
+    unsavedHistory = undefined;
+  } catch {
+    unsavedHistory = records;
+  }
+}
+
+function renderHistory() {
+  const records = readHistory();
+  historyEmpty.hidden = records.length > 0;
+  historyList.hidden = records.length === 0;
+  historyList.replaceChildren(...records.map(record => {
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    const time = document.createElement('time');
+    const date = new Date(record.date);
+    name.textContent = record.name;
+    time.dateTime = date.toISOString();
+    time.textContent = dateFormat.format(date);
+    item.append(name, time);
+    return item;
+  }));
+}
+
+function showScreen(screen, moveFocus = true) {
+  uploadScreen.hidden = screen !== 'upload';
+  resultScreen.hidden = screen !== 'file';
+  historyScreen.hidden = screen !== 'history';
+  const activeSection = screen === 'history' ? 'history' : 'upload';
+  navigation.forEach(link => {
+    if (link.dataset.screen === activeSection) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  if (screen === 'history') renderHistory();
+  const titles = {
+    upload: ['#page-title', 'загрузка разреза'],
+    file: ['#result-title', 'ваши данные'],
+    history: ['#history-title', 'история']
+  };
+  const [heading, title] = titles[screen];
+  document.title = `GeoSurf — ${title}`;
+  if (moveFocus) {
+    document.querySelector(heading).focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
 }
 
 function clearMessages() {
@@ -28,22 +93,25 @@ function clearMessages() {
   status.textContent = '';
 }
 
-function showLocation() {
+function showLocation(moveFocus = true) {
   latestSelection++;
   clearMessages();
-  const fileRequested = location.hash === '#file';
-  if (fileRequested && !currentUrl) history.replaceState(null, '', location.href.split('#')[0]);
-  showScreen(fileRequested && Boolean(currentUrl));
+  if (location.hash === '#file' && !currentUrl) {
+    history.replaceState(null, '', location.href.split('#')[0]);
+  }
+  const screen = location.hash === '#history' ? 'history' : location.hash === '#file' ? 'file' : 'upload';
+  showScreen(screen, moveFocus);
 }
 
-window.addEventListener('popstate', showLocation);
-if (location.hash === '#file') history.replaceState(null, '', location.href.split('#')[0]);
+window.addEventListener('popstate', () => showLocation());
+showLocation(false);
 
-document.querySelectorAll('[data-home]').forEach(link => {
+document.querySelectorAll('[data-screen]').forEach(link => {
   link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (!resultScreen.hidden) history.pushState(null, '', location.href.split('#')[0]);
+    const hash = link.dataset.screen === 'history' ? '#history' : '';
+    if (location.hash !== hash) history.pushState(null, '', location.href.split('#')[0] + hash);
     showLocation();
   });
 });
@@ -95,9 +163,10 @@ async function showFile(file) {
     document.querySelector('#file-format').textContent = fileFormat;
     document.querySelector('#file-name').textContent = file.name;
     document.querySelector('#file-size').textContent = `${fileFormat} · ${formats.format(file.size / 1024)} КБ`;
+    recordFile(file.name);
     if (resultScreen.hidden) {
       history.pushState(null, '', '#file');
-      showScreen(true);
+      showScreen('file');
     }
     status.textContent = `Открыт файл ${file.name}.`;
   } catch (problem) {
