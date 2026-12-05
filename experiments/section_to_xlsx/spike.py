@@ -167,6 +167,8 @@ def export(rows, output, source):
             f'Кандидат {crop_index:02d}' if crop_index is not None else None
         )
         review.append([review_id,'Статус','Требует ручной проверки',str(source)])
+        if r.get('notes'):
+            review.append([review_id, 'Замечание модели', str(r['notes']), 'Проверить по разрезу'])
         if crop_index is not None:
             review.append([review_id,'Фрагмент',f'candidate-{crop_index:02d}/context.png','См. папку фрагментов'])
         for field, reading in r.get('field_evidence', {}).items():
@@ -194,6 +196,8 @@ def export(rows, output, source):
             if candidate['horizon_like']: note+='; похож на горизонт'
             review.append([review_id,'Кандидат границы',candidate['elevation_m'],note])
         for i,layer in enumerate(layers,1):
+            if layer.get('notes'):
+                review.append([review_id, f'Слой {i}', str(layer['notes']), 'Замечание модели'])
             if layer.get('disputed'):
                 review.append([excel_number,f'Слой {i}',str(layer.get('bottom_elevation_m'))+'; '+str(layer.get('description')),'Спорный вариант'])
         if not layers:
