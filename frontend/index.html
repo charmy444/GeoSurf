@@ -101,8 +101,10 @@
             <section class="card result-panel" aria-labelledby="table-title">
               <div class="panel-heading">
                 <h2 id="table-title">Данные таблицы</h2>
-                <button class="button secondary table-expand" type="button" data-table-source="table-title">Развернуть таблицу</button>
-                <button class="button secondary" type="button" disabled>Скачать XLSX</button>
+                <div class="table-actions">
+                  <button class="button secondary table-expand" type="button">Развернуть таблицу</button>
+                  <button class="button secondary" type="button" disabled>Скачать XLSX</button>
+                </div>
               </div>
               <div class="table-wrap" role="region" aria-labelledby="table-title" tabindex="0">
                 <table>
@@ -153,8 +155,10 @@
             <section class="card result-panel" aria-labelledby="example-table-title">
               <div class="panel-heading">
                 <h2 id="example-table-title">Данные таблицы</h2>
-                <button class="button secondary table-expand" type="button" data-table-source="example-table-title">Развернуть таблицу</button>
-                <a class="button secondary example-download" href="./example-assets/razrez-1.xlsx" download="Razrez_1.xlsx">Скачать XLSX</a>
+                <div class="table-actions">
+                  <button class="button secondary table-expand" type="button">Развернуть таблицу</button>
+                  <a class="button secondary example-download" href="./example-assets/razrez-1.xlsx" download="Razrez_1.xlsx">Скачать XLSX</a>
+                </div>
               </div>
               <p class="example-hint">Прокрутите таблицу вправо, чтобы увидеть все слои.</p>
               <p id="example-error" class="error" role="alert" hidden>Файлы примера не найдены.</p>

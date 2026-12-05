@@ -238,6 +238,22 @@ function renderExample() {
 }
 
 renderExample();
+function sizeTablePreview(wrapper) {
+  const table = wrapper.querySelector('table');
+  const header = table?.tHead;
+  const rows = table?.tBodies[0]?.rows;
+  if (!header || !rows?.length || table.offsetHeight === 0) return;
+  const visibleRowsHeight = Array.from(rows).slice(0, 3).reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
+  wrapper.style.setProperty('--table-preview-height', `${Math.ceil(header.getBoundingClientRect().height + visibleRowsHeight + 2)}px`);
+}
+const previewTables = document.querySelectorAll('.result-panel .table-wrap');
+const tableResizeObserver = new ResizeObserver(entries => {
+  entries.forEach(entry => sizeTablePreview(entry.target.closest('.table-wrap')));
+});
+previewTables.forEach(wrapper => {
+  const table = wrapper.querySelector('table');
+  if (table) tableResizeObserver.observe(table);
+});
 function openTable(panel) {
   const table = panel.querySelector('.table-wrap table');
   if (!table || panel.querySelector('.table-wrap').hidden) return;
