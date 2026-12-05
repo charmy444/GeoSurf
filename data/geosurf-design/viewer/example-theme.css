@@ -72,6 +72,9 @@ body > .legacy-header { background: var(--background); height: auto; min-height:
   font-size: .875rem;
   line-height: 1.35;
 }
+#right-panel #tab-legend :is([class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"], [class~="text-xs"]) {
+  font-size: .75rem;
+}
 #right-panel .truncate { white-space: normal; overflow-wrap: anywhere; }
 .example-inspector-dock {
   position: absolute;
