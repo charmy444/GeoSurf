@@ -93,6 +93,14 @@ def output_headers(layer_count):
 def audit_path(output):
     return output.with_name(output.stem + '_проверка.xlsx')
 
+def legend_interval_valid(interval, row):
+    top, bottom = interval.get('top_depth_m'), interval.get('bottom_depth_m')
+    depth = row.get('total_depth_m')
+    return (not interval.get('disputed') and 'number' not in row.get('conflicts', [])
+            and all(type(value) in (int, float) and math.isfinite(value) for value in (top, bottom))
+            and 0 <= top < bottom
+            and (depth is None or (type(depth) in (int, float) and math.isfinite(depth) and bottom <= depth)))
+
 def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_sheet=False,
            require_ore_percent=False):
     audit_output=audit_path(output)
@@ -101,9 +109,28 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
     book=Workbook(); sheet=book.active; sheet.title='Sheet1'
     layer_count = max((len(row.get('layers') or []) for row in rows), default=0)
     headers = output_headers(layer_count)
+    legend_counts = {}
+    for row in rows:
+        counts = {}
+        for interval in row.get('ore_intervals') or []:
+            label = interval.get('legend_label')
+            if isinstance(label, str) and label.strip() and legend_interval_valid(interval, row):
+                label = label.strip()
+                counts[label] = counts.get(label, 0) + 1
+        for label, count in counts.items():
+            legend_counts[label] = max(legend_counts.get(label, 0), count)
+    for label, count in legend_counts.items():
+        for index in range(count):
+            headers.extend([label if index == 0 else f'{label} — интервал {index + 1}', None])
     sheet.append(headers)
     ore_column = 4 + 2 * layer_count
     sheet.merge_cells(start_row=1, start_column=ore_column, end_row=1, end_column=ore_column+1)
+    for col in range(ore_column + 2, len(headers) + 1, 2):
+        sheet.merge_cells(start_row=1, start_column=col, end_row=1, end_column=col + 1)
+        sheet.cell(1, col).data_type = 's'
+        sheet.cell(1, col).comment = Comment(
+            'Первый столбец — глубина кровли, второй — глубина подошвы, м от устья. '
+            'Название и интервалы предложены моделью; необходима проверка.', 'GeoSurf')
     audit=Workbook(); review=audit.active; review.title='Проверка'
     review.append(['Скважина','Поле','Вариант / описание','Источник или причина'])
     ore_sheet = audit.create_sheet('Оруденение')
@@ -176,6 +203,16 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
                               interval.get('bottom_depth_m'), None, None, interval.get('percent'),
                               'Проверить', json.dumps(interval, ensure_ascii=False)])
         values.extend(first_ore)
+        for label, count in legend_counts.items():
+            matching = [interval for interval in intervals
+                        if isinstance(interval.get('legend_label'), str)
+                        and interval['legend_label'].strip() == label
+                        and legend_interval_valid(interval, r)]
+            for interval in matching:
+                for field in ('top_depth_m', 'bottom_depth_m'):
+                    value = interval.get(field)
+                    values.append(value if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None)
+            values.extend([None] * (2 * (count - len(matching))))
         crop_index = r.get('crop_index')
         # A geometric false positive must not become an unnamed well in Sheet1.
         if crop_index is None or excel_number is not None:
@@ -184,6 +221,10 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
                 for column in (ore_column, ore_column + 1):
                     sheet.cell(sheet.max_row, column).comment = Comment(
                         'Предварительное значение модели. Проверьте разрез и книгу проверки.', 'GeoSurf')
+            for col in range(ore_column + 2, len(headers) + 1):
+                if sheet.cell(sheet.max_row, col).value is not None:
+                    sheet.cell(sheet.max_row, col).comment = Comment(
+                        'Предварительное значение модели. Проверьте подпись, легенду и книгу проверки.', 'GeoSurf')
         review_id = excel_number if excel_number is not None else (
             f'Кандидат {crop_index:02d}' if crop_index is not None else None
         )

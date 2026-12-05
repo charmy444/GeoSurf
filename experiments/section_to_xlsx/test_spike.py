@@ -28,6 +28,48 @@ class PipelineTests(unittest.TestCase):
 
 
 class ExportFormatTests(unittest.TestCase):
+    def test_invalid_or_out_of_well_intervals_do_not_create_legend_columns(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        row = {'number': '1', 'total_depth_m': 10, 'ore_intervals': [
+            {'legend_label': 'Перепутанные границы', 'top_depth_m': 9, 'bottom_depth_m': 4},
+            {'legend_label': 'За забоем', 'top_depth_m': 9, 'bottom_depth_m': 11},
+            {'legend_label': 'Неизвестная подошва', 'top_depth_m': 5, 'bottom_depth_m': None},
+        ]}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'result.xlsx'
+            export([row], out, Path('section.jpg'), include_all_ore_sheet=True)
+            book = load_workbook(out)
+            self.assertEqual(book.active.max_column, 5)
+            self.assertEqual(book['Все интервалы'].max_row, 4)
+
+    def test_legend_groups_create_dynamic_pairs_and_keep_multiple_intervals(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        label = 'Рудное тело: метропроцент менее 0,075 м%'
+        rows = [
+            {'number': '1', 'ore_intervals': [
+                {'legend_label': label, 'top_depth_m': 1, 'bottom_depth_m': 2},
+                {'legend_label': label, 'top_depth_m': 4, 'bottom_depth_m': 5},
+                {'legend_label': 'Ореол менее 0,01%', 'top_depth_m': 6, 'bottom_depth_m': 7},
+            ]},
+            {'number': '2', 'ore_intervals': [
+                {'legend_label': label, 'top_depth_m': 8, 'bottom_depth_m': 9},
+            ]},
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'result.xlsx'
+            export(rows, out, Path('section.jpg'), include_unconfirmed_ore=True)
+            sheet = load_workbook(out).active
+            self.assertEqual([sheet.cell(1, c).value for c in (6, 8, 10)],
+                             [label, label + ' — интервал 2', 'Ореол менее 0,01%'])
+            self.assertEqual([sheet.cell(2, c).value for c in range(6, 12)], [1, 2, 4, 5, 6, 7])
+            self.assertEqual([sheet.cell(3, c).value for c in range(6, 12)], [8, 9, None, None, None, None])
+
     def test_require_percent_prevents_red_contour_from_proving_threshold(self):
         import tempfile
         from pathlib import Path
