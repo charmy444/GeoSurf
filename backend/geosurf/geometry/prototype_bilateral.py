@@ -4,14 +4,17 @@ import cv2 as cv
 import numpy as np
 
 from .prototype_lithology_ink import neutral_hatching
+from .prototype_contact_shapes import contact_shape
 
 
 def bilateral_evidence(image, x, y, shaft_height):
     """Measure neutral line support in two consecutive windows on each side.
 
     The input is an individual profile in native resolution. Slopes on both
-    sides share a crossing and may differ by up to 0.15. An incomplete field
-    of view is distinct from a measured lack of support.
+    sides of the straight-line test share a crossing and may differ by up to
+    0.15. If it fails, look for a returning stroke or a dashed contact. The
+    support field always describes the straight-line test; method identifies
+    the evidence used for acceptance. Incomplete views are reported separately.
     """
     reach = max(24, round(shaft_height * .11))
     inner = max(4, round(shaft_height * .015))
@@ -49,7 +52,7 @@ def bilateral_evidence(image, x, y, shaft_height):
         if best is None or quality > best[0]:
             best = (quality, offset, i, j, lhs[i], rhs[j])
     (score, _), offset, i, j, left_support, right_support = best
-    return {
+    result = {
         "decision": "keep" if score >= .70 else "review",
         "support": float(score),
         "left_near_far": left_support.tolist(),
@@ -60,3 +63,10 @@ def bilateral_evidence(image, x, y, shaft_height):
         "inner_px": inner,
         "outer_px": reach,
     }
+    if result["decision"] == "keep":
+        result["method"] = "straight"
+    else:
+        shape = contact_shape(ink, band, x-left, y-top, reach)
+        if shape is not None:
+            result.update(decision="keep", **shape)
+    return result
