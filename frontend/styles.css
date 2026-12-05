@@ -297,10 +297,15 @@ h1 {
 .history-card { padding: 10px clamp(20px, 3vw, 32px); }
 #history-empty { margin: 0; padding-block: 35px; color: var(--muted); }
 #history-list { margin: 0; padding: 0; list-style: none; }
-#history-list li { padding-block: 18px; overflow-wrap: anywhere; }
+#history-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding-block: 18px; overflow-wrap: anywhere; }
 #history-list li + li { border-top: 1px solid #eeeae7; }
 #history-list strong { font-weight: 500; }
 #history-list time { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+.history-details { min-width: 0; }
+.history-note { display: block; color: var(--muted); font-size: 13px; }
+.history-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-actions .button { min-height: 40px; margin: 0; padding: 7px 12px; font-size: 14px; }
+#history-error { color: #8a3026; }
 
 .footer {
   display: flex;

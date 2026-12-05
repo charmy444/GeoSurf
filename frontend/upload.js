@@ -7,6 +7,7 @@ const resultScreen = document.querySelector('#result-screen');
 const historyScreen = document.querySelector('#history-screen');
 const historyList = document.querySelector('#history-list');
 const historyEmpty = document.querySelector('#history-empty');
+const historyError = document.querySelector('#history-error');
 const navigation = document.querySelectorAll('.nav-link');
 const previewImage = document.querySelector('#preview-image');
 const uploadError = document.querySelector('#file-error');
@@ -37,13 +38,51 @@ function readHistory() {
   }
 }
 
-function recordFile(name) {
-  const records = [{ name, date: Date.now() }, ...readHistory()].slice(0, historyLimit);
+function saveHistory(records) {
   try {
     localStorage.setItem(historyKey, JSON.stringify(records));
     unsavedHistory = undefined;
+    return true;
   } catch {
     unsavedHistory = records;
+    return false;
+  }
+}
+
+function fileStore(mode, action) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('geosurf-files', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('files');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction('files', mode);
+      const operation = action(transaction.objectStore('files'));
+      transaction.oncomplete = () => { db.close(); resolve(operation.result); };
+      transaction.onerror = transaction.onabort = () => { db.close(); reject(transaction.error); };
+    };
+  });
+}
+
+async function recordFile(file) {
+  const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  let saved = false;
+  try {
+    await fileStore('readwrite', store => store.put(file, id));
+    saved = true;
+  } catch {
+    status.textContent = 'Файл открыт, но не удалось сохранить его для истории.';
+  }
+  const previous = readHistory();
+  const records = [{ name: file.name, date: Date.now(), ...(saved && { id }) }, ...previous].slice(0, historyLimit);
+  if (!saveHistory(records) && saved) {
+    delete records[0].id;
+    void fileStore('readwrite', store => store.delete(id)).catch(() => {});
+    status.textContent = 'Не удалось сохранить файл для истории.';
+  }
+  if (!historyScreen.hidden) renderHistory();
+  for (const old of previous.slice(historyLimit - 1)) {
+    if (old.id) void fileStore('readwrite', store => store.delete(old.id)).catch(() => {});
   }
 }
 
@@ -53,13 +92,66 @@ function renderHistory() {
   historyList.hidden = records.length === 0;
   historyList.replaceChildren(...records.map(record => {
     const item = document.createElement('li');
+    const details = document.createElement('div');
+    const actions = document.createElement('div');
     const name = document.createElement('strong');
     const time = document.createElement('time');
+    details.className = 'history-details';
+    actions.className = 'history-actions';
     const date = new Date(record.date);
     name.textContent = record.name;
     time.dateTime = date.toISOString();
     time.textContent = dateFormat.format(date);
-    item.append(name, time);
+    details.append(name, time);
+    if (record.id) {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'button secondary';
+      open.textContent = 'Открыть данные';
+      open.setAttribute('aria-label', `Открыть данные: ${record.name}`);
+      open.addEventListener('click', async () => {
+        historyError.textContent = '';
+        const selection = ++latestSelection;
+        try {
+          const file = await fileStore('readonly', store => store.get(record.id));
+          if (selection !== latestSelection) return;
+          if (!file) throw new Error();
+          await showFile(file, false);
+        } catch {
+          if (selection === latestSelection) historyError.textContent = 'Не удалось открыть файл из истории. Загрузите его заново.';
+        }
+      });
+      actions.append(open);
+    } else {
+      const note = document.createElement('span');
+      note.className = 'history-note';
+      note.textContent = 'Файл не сохранён. Загрузите его заново.';
+      details.append(note);
+    }
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'button secondary';
+    remove.textContent = 'Удалить';
+    remove.setAttribute('aria-label', `Удалить из истории: ${record.name}`);
+    remove.addEventListener('click', async () => {
+      historyError.textContent = '';
+      remove.disabled = true;
+      try {
+        if (record.id) await fileStore('readwrite', store => store.delete(record.id));
+      } catch {
+        remove.disabled = false;
+        historyError.textContent = 'Не удалось удалить файл. Попробуйте ещё раз.';
+        return;
+      }
+      const updated = readHistory();
+      const index = updated.findIndex(entry => record.id ? entry.id === record.id : !entry.id && entry.name === record.name && entry.date === record.date);
+      if (index !== -1) updated.splice(index, 1);
+      saveHistory(updated);
+      renderHistory();
+      document.querySelector('#history-title').focus({ preventScroll: true });
+    });
+    actions.append(remove);
+    item.append(details, actions);
     return item;
   }));
 }
@@ -121,7 +213,7 @@ document.querySelector('.skip-link').addEventListener('click', event => {
   document.querySelector('#workspace').focus();
 });
 
-async function showFile(file) {
+async function showFile(file, addToHistory = true) {
   const selection = ++latestSelection;
   clearMessages();
   try {
@@ -163,7 +255,7 @@ async function showFile(file) {
     document.querySelector('#file-format').textContent = fileFormat;
     document.querySelector('#file-name').textContent = file.name;
     document.querySelector('#file-size').textContent = `${fileFormat} · ${formats.format(file.size / 1024)} КБ`;
-    recordFile(file.name);
+    if (addToHistory) void recordFile(file);
     if (resultScreen.hidden) {
       history.pushState(null, '', '#file');
       showScreen('file');
@@ -171,7 +263,8 @@ async function showFile(file) {
     status.textContent = `Открыт файл ${file.name}.`;
   } catch (problem) {
     if (selection === latestSelection) {
-      if (resultScreen.hidden) uploadError.textContent = problem.message;
+      if (!historyScreen.hidden) historyError.textContent = problem.message;
+      else if (resultScreen.hidden) uploadError.textContent = problem.message;
       else replaceError.textContent = problem.message + ' Предыдущее изображение осталось открытым.';
     }
   }
