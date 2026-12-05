@@ -270,7 +270,7 @@ h1 {
 .table-wrap { overflow-x: auto; border: 1px solid #e6e2de; border-radius: 12px; }
 .result-panel .table-wrap { cursor: zoom-in; overflow: auto; max-height: var(--table-preview-height, 400px); }
 .result-panel .table-wrap th { position: sticky; top: 0; z-index: 1; }
-.table-expand { font-size: 13px; }
+.table-actions .button { font-size: 13px; }
 .table-dialog-view { max-height: calc(100vh - 150px); overflow: auto; }
 
 .table-wrap table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
