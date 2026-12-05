@@ -142,34 +142,23 @@ h1 {
 .drop-zone.is-dragging { background: #eee9e4; border-color: var(--ink); }
 
 .file-icon {
-  position: relative;
-  width: 54px;
-  height: 63px;
-  margin: 0 auto 23px;
+  width: 56px;
+  height: 64px;
+  margin: 0 auto 24px;
   display: grid;
   place-items: center;
-  border: 1px solid #d0cbc6;
+  border: 1px solid #c7c7c7;
   border-radius: 8px;
   background: white;
 }
 
-.file-icon span {
-  width: 22px;
-  height: 27px;
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-  position: relative;
+.file-icon svg {
+  width: 26px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
 }
-
-.file-icon span::before, .file-icon span::after {
-  content: "";
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  border-top: 1.5px solid;
-}
-.file-icon span::before { top: 9px; }
-.file-icon span::after { top: 15px; right: 7px; }
 
 .drop-zone h2 {
   margin: 0 0 5px;
