@@ -294,6 +294,17 @@ h1 {
 .model-empty p { max-width: 280px; margin: 0; font-size: 14px; }
 .model-empty .button { margin: 0; }
 
+.example-layout { display: grid; gap: 20px; }
+.example-image-card { padding: clamp(18px, 2.2vw, 28px); }
+.example-image-card h2 { margin: 0 0 18px; font-size: 22px; font-weight: 500; }
+.example-image-card img { display: block; width: 100%; height: auto; }
+.example-download { display: inline-flex; align-items: center; text-decoration: none; }
+.example-hint { margin: -8px 0 16px; color: var(--muted); font-size: 13px; }
+.example-table th { min-width: 150px; white-space: normal; vertical-align: top; }
+.example-table td { min-width: 150px; padding: 10px 13px; border-bottom: 1px solid #e6e2de; vertical-align: top; }
+.example-table td + td { border-left: 1px solid #e9e6e3; }
+.example-table tr:last-child td { border-bottom: 0; }
+
 .history-card { padding: 10px clamp(20px, 3vw, 32px); }
 #history-empty { margin: 0; padding-block: 35px; color: var(--muted); }
 #history-list { margin: 0; padding: 0; list-style: none; }

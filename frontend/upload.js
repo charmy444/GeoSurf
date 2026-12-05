@@ -5,6 +5,7 @@ const dropZone = document.querySelector('#drop-zone');
 const uploadScreen = document.querySelector('#upload-screen');
 const resultScreen = document.querySelector('#result-screen');
 const historyScreen = document.querySelector('#history-screen');
+const exampleScreen = document.querySelector('#example-screen');
 const historyList = document.querySelector('#history-list');
 const historyEmpty = document.querySelector('#history-empty');
 const historyError = document.querySelector('#history-error');
@@ -75,13 +76,14 @@ async function recordFile(file) {
   }
   const previous = readHistory();
   const records = [{ name: file.name, date: Date.now(), ...(saved && { id }) }, ...previous].slice(0, historyLimit);
-  if (!saveHistory(records) && saved) {
+  const persisted = saveHistory(records);
+  if (!persisted && saved) {
     delete records[0].id;
     void fileStore('readwrite', store => store.delete(id)).catch(() => {});
     status.textContent = 'Не удалось сохранить файл для истории.';
   }
   if (!historyScreen.hidden) renderHistory();
-  for (const old of previous.slice(historyLimit - 1)) {
+  for (const old of persisted ? previous.slice(historyLimit - 1) : []) {
     if (old.id) void fileStore('readwrite', store => store.delete(old.id)).catch(() => {});
   }
 }
@@ -160,7 +162,8 @@ function showScreen(screen, moveFocus = true) {
   uploadScreen.hidden = screen !== 'upload';
   resultScreen.hidden = screen !== 'file';
   historyScreen.hidden = screen !== 'history';
-  const activeSection = screen === 'history' ? 'history' : 'upload';
+  exampleScreen.hidden = screen !== 'example';
+  const activeSection = screen === 'history' || screen === 'example' ? screen : 'upload';
   navigation.forEach(link => {
     if (link.dataset.screen === activeSection) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -169,7 +172,8 @@ function showScreen(screen, moveFocus = true) {
   const titles = {
     upload: ['#page-title', 'загрузка разреза'],
     file: ['#result-title', 'ваши данные'],
-    history: ['#history-title', 'история']
+    history: ['#history-title', 'история'],
+    example: ['#example-title', 'пример разреза']
   };
   const [heading, title] = titles[screen];
   document.title = `GeoSurf — ${title}`;
@@ -191,10 +195,42 @@ function showLocation(moveFocus = true) {
   if (location.hash === '#file' && !currentUrl) {
     history.replaceState(null, '', location.href.split('#')[0]);
   }
-  const screen = location.hash === '#history' ? 'history' : location.hash === '#file' ? 'file' : 'upload';
+  const screen = location.hash === '#history' ? 'history' : location.hash === '#example' ? 'example' : location.hash === '#file' ? 'file' : 'upload';
   showScreen(screen, moveFocus);
 }
 
+function renderExample() {
+  const rows = window.geosurfExample;
+  const table = document.querySelector('#example-data');
+  if (!Array.isArray(rows) || rows.length < 2) {
+    document.querySelector('#example-error').hidden = false;
+    table.closest('.table-wrap').hidden = true;
+    document.querySelector('.example-download').hidden = true;
+    return;
+  }
+  const head = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  rows[0].forEach(value => {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = value ?? '';
+    headerRow.append(cell);
+  });
+  head.append(headerRow);
+  const body = document.createElement('tbody');
+  rows.slice(1).forEach(values => {
+    const row = document.createElement('tr');
+    values.forEach(value => {
+      const cell = document.createElement('td');
+      cell.textContent = value == null ? '—' : String(value).replace('.', ',');
+      row.append(cell);
+    });
+    body.append(row);
+  });
+  table.replaceChildren(head, body);
+}
+
+renderExample();
 window.addEventListener('popstate', () => showLocation());
 showLocation(false);
 
@@ -202,7 +238,7 @@ document.querySelectorAll('[data-screen]').forEach(link => {
   link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const hash = link.dataset.screen === 'history' ? '#history' : '';
+    const hash = link.dataset.screen === 'history' || link.dataset.screen === 'example' ? `#${link.dataset.screen}` : '';
     if (location.hash !== hash) history.pushState(null, '', location.href.split('#')[0] + hash);
     showLocation();
   });

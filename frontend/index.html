@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#e4dfd9">
   <title>GeoSurf — загрузка разреза</title>
   <link rel="stylesheet" href="./styles.css">
+  <script src="./example-assets/razrez-1.js" defer></script>
   <script src="./upload.js" defer></script>
 </head>
 <body>
@@ -33,6 +34,10 @@
             <path d="M12 7v5l3 2"/>
           </svg>
           История
+        </a>
+        <a class="nav-link" href="#example" data-screen="example">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V4h16v16H4Zm0-5 5-5 4 4 3-3 4 4"/><circle cx="16" cy="8" r="1.5"/></svg>
+          Пример разреза
         </a>
       </nav>
 
@@ -133,6 +138,31 @@
             <p id="history-error" class="error" role="alert"></p>
             <p id="history-empty">История пока пуста.</p>
             <ol id="history-list" hidden></ol>
+          </div>
+        </section>
+
+        <section id="example-screen" aria-labelledby="example-title" hidden>
+          <div class="page-head">
+            <p class="overline">Рабочее пространство / пример</p>
+            <h1 id="example-title" tabindex="-1">Пример разреза<span class="accent" aria-hidden="true">.</span></h1>
+            <p>Разрез_1 и данные из исходной таблицы.</p>
+          </div>
+          <div class="example-layout">
+            <div class="card example-image-card">
+              <h2>Разрез_1</h2>
+              <img src="./example-assets/razrez-1.jpg" alt="Геологический разрез Разрез_1">
+            </div>
+            <section class="card result-panel" aria-labelledby="example-table-title">
+              <div class="panel-heading">
+                <h2 id="example-table-title">Данные таблицы</h2>
+                <a class="button secondary example-download" href="./example-assets/razrez-1.xlsx" download="Razrez_1.xlsx">Скачать XLSX</a>
+              </div>
+              <p class="example-hint">Прокрутите таблицу вправо, чтобы увидеть все слои.</p>
+              <p id="example-error" class="error" role="alert" hidden>Файлы примера не найдены.</p>
+              <div class="table-wrap example-table" role="region" aria-labelledby="example-table-title" tabindex="0">
+                <table id="example-data"></table>
+              </div>
+            </section>
           </div>
         </section>
 
