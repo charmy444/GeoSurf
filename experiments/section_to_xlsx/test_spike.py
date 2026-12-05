@@ -28,6 +28,43 @@ class PipelineTests(unittest.TestCase):
 
 
 class ExportFormatTests(unittest.TestCase):
+    def test_require_percent_prevents_red_contour_from_proving_threshold(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        row = {'number': '7996', 'ore_intervals': [
+            {'category': 'gte_0_01', 'top_depth_m': 52.35, 'bottom_depth_m': 57.05,
+             'percent': None, 'notes': 'красный контур, порог 0.005%'}]}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'result.xlsx'
+            export([row], out, Path('section.jpg'), include_unconfirmed_ore=True,
+                   include_all_ore_sheet=True, require_ore_percent=True)
+            book = load_workbook(out, data_only=True)
+            self.assertIsNone(book['Sheet1']['D2'].value)
+            self.assertEqual(book['Все интервалы']['C2'].value, 52.35)
+
+    def test_all_intervals_and_unknowns_are_saved_in_result(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        row = {'number': '7577', 'mouth_elevation_m': 100, 'layers': [], 'ore_intervals': [
+            {'category': 'gte_0_01', 'top_depth_m': 8.55, 'bottom_depth_m': 8.75, 'percent': .01},
+            {'category': 'gte_0_01', 'top_depth_m': 11.85, 'bottom_depth_m': 11.95, 'percent': .013},
+            {'category': None, 'top_depth_m': 20, 'bottom_depth_m': None, 'notes': 'неясная граница'},
+        ]}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'result.xlsx'
+            export([row], out, Path('section.jpg'), include_unconfirmed_ore=True, include_all_ore_sheet=True)
+            book = load_workbook(out, data_only=True)
+            intervals = list(book['Все интервалы'].values)
+            self.assertEqual(len(intervals), 4)
+            self.assertEqual(intervals[1][2:4], (8.55, 8.75))
+            self.assertEqual(intervals[2][2:4], (11.85, 11.95))
+            self.assertEqual(intervals[3][2:4], (20, None))
+            self.assertIn('неясная граница', str(intervals[3]))
+
     def test_columns_and_rows_follow_actual_layer_counts(self):
         import tempfile
         from pathlib import Path

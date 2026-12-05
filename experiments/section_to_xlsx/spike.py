@@ -93,7 +93,8 @@ def output_headers(layer_count):
 def audit_path(output):
     return output.with_name(output.stem + '_проверка.xlsx')
 
-def export(rows, output, source, include_unconfirmed_ore=False):
+def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_sheet=False,
+           require_ore_percent=False):
     audit_output=audit_path(output)
     if output.exists() or audit_output.exists():
         raise FileExistsError('Выходной файл или файл проверки уже существует')
@@ -130,6 +131,7 @@ def export(rows, output, source, include_unconfirmed_ore=False):
         if not intervals:
             review.append([excel_number, 'Оруденение', None, 'Не извлечено: пустые ячейки не означают отсутствие'])
         eligible_intervals = []
+        incomplete_intervals = []
         for interval in intervals:
             top = interval.get('top_depth_m')
             bottom = interval.get('bottom_depth_m')
@@ -140,6 +142,7 @@ def export(rows, output, source, include_unconfirmed_ore=False):
             if valid:
                 eligible_intervals.append(interval)
             else:
+                incomplete_intervals.append(interval)
                 review.append([excel_number, 'Оруденение', json.dumps(interval, ensure_ascii=False),
                                'Неизвестная категория или границы: проверить'])
         for interval in sorted(eligible_intervals, key=lambda item: item['top_depth_m']):
@@ -153,12 +156,14 @@ def export(rows, output, source, include_unconfirmed_ore=False):
                 raise ValueError(f'Некорректное содержание для скважины {number}')
             category_conflict = percent is not None and ((percent >= .01) != (category == 'gte_0_01'))
             conflicting = (bool(interval.get('disputed')) or category_conflict
+                           or (require_ore_percent and percent is None)
                            or (depth is not None and bottom > depth) or 'number' in conflicts)
             disputed = interval.get('confirmed') is not True or conflicting
             ore_sheet.append([excel_number, category, top, bottom,
                               round(mouth-top, 3) if mouth is not None else None,
                               round(mouth-bottom, 3) if mouth is not None else None,
-                              percent, 'Проверить' if disputed else 'Подтверждён во входном JSON', interval.get('source')])
+                              percent, 'Проверить' if disputed else 'Подтверждён во входном JSON',
+                              json.dumps(interval, ensure_ascii=False)])
             if (category == 'gte_0_01' and not conflicting and first_ore[0] is None
                     and (not disputed or include_unconfirmed_ore)):
                 first_ore = (top, bottom)
@@ -166,6 +171,10 @@ def export(rows, output, source, include_unconfirmed_ore=False):
                 if disputed:
                     review.append([excel_number, 'Оруденение', f'{top}–{bottom}',
                                    'Предварительные значения в основной таблице; проверить по разрезу'])
+        for interval in incomplete_intervals:
+            ore_sheet.append([excel_number, interval.get('category'), interval.get('top_depth_m'),
+                              interval.get('bottom_depth_m'), None, None, interval.get('percent'),
+                              'Проверить', json.dumps(interval, ensure_ascii=False)])
         values.extend(first_ore)
         crop_index = r.get('crop_index')
         # A geometric false positive must not become an unnamed well in Sheet1.
@@ -215,10 +224,21 @@ def export(rows, output, source, include_unconfirmed_ore=False):
         if not layers:
             review.append([excel_number,'Слои',None,'Пока не извлечены: пустые ячейки не означают отсутствие слоёв'])
         if r.get('ocr'): review.append([excel_number,'OCR',r['ocr'],'Распознавание фрагмента'])
+    if include_all_ore_sheet:
+        all_ore = book.create_sheet('Все интервалы')
+        for record in ore_sheet.iter_rows(values_only=True):
+            all_ore.append(record)
+        all_ore.freeze_panes = 'B2'
+        all_ore.auto_filter.ref = all_ore.dimensions
+        for col, width in enumerate([20,18,23,24,23,24,18,24,68], 1):
+            all_ore.column_dimensions[get_column_letter(col)].width = width
+        for cell in all_ore[1]:
+            cell.font = Font(bold=True, color='FFFFFF')
+            cell.fill = PatternFill('solid', fgColor='25475F')
     for ws in (review,ore_sheet):
         ws.freeze_panes='B2'; ws.auto_filter.ref=ws.dimensions
         for cell in ws[1]: cell.font=Font(bold=True,color='FFFFFF'); cell.fill=PatternFill('solid',fgColor='25475F')
-    for ws in (sheet,review,ore_sheet):
+    for ws in (book.worksheets + audit.worksheets):
         for row in ws.iter_rows(min_row=2):
             for cell in row:
                 if isinstance(cell.value,str): cell.data_type='s'
