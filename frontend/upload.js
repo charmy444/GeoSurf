@@ -19,6 +19,8 @@ const imageDialog = document.querySelector('.image-dialog');
 const dialogImage = document.querySelector('#image-dialog-image');
 const imageZoom = document.querySelector('#image-zoom');
 const imageView = document.querySelector('.image-dialog-view');
+const tableDialog = document.querySelector('.table-dialog');
+const tableDialogView = document.querySelector('.table-dialog-view');
 const formats = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const historyKey = 'geosurf-file-history';
@@ -236,6 +238,27 @@ function renderExample() {
 }
 
 renderExample();
+function openTable(panel) {
+  const table = panel.querySelector('.table-wrap table');
+  if (!table || panel.querySelector('.table-wrap').hidden) return;
+  const copy = table.cloneNode(true);
+  copy.removeAttribute('id');
+  tableDialogView.replaceChildren(copy);
+  tableDialogView.scrollLeft = 0;
+  tableDialogView.scrollTop = 0;
+  tableDialog.showModal();
+}
+document.querySelectorAll('.table-expand').forEach(button => {
+  button.addEventListener('click', () => openTable(button.closest('.result-panel')));
+});
+document.querySelectorAll('.result-panel .table-wrap').forEach(wrapper => {
+  wrapper.addEventListener('click', event => {
+    if (!event.target.closest('td, th') || window.getSelection()?.toString()) return;
+    openTable(wrapper.closest('.result-panel'));
+  });
+});
+document.querySelector('#table-close').addEventListener('click', () => tableDialog.close());
+tableDialog.addEventListener('click', event => { if (event.target === tableDialog) tableDialog.close(); });
 document.querySelectorAll('.preview-open').forEach(button => {
   button.addEventListener('click', () => {
     const image = button.querySelector('img');

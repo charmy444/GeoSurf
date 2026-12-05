@@ -101,6 +101,7 @@
             <section class="card result-panel" aria-labelledby="table-title">
               <div class="panel-heading">
                 <h2 id="table-title">Данные таблицы</h2>
+                <button class="button secondary table-expand" type="button" data-table-source="table-title">Развернуть таблицу</button>
                 <button class="button secondary" type="button" disabled>Скачать XLSX</button>
               </div>
               <div class="table-wrap" role="region" aria-labelledby="table-title" tabindex="0">
@@ -152,6 +153,7 @@
             <section class="card result-panel" aria-labelledby="example-table-title">
               <div class="panel-heading">
                 <h2 id="example-table-title">Данные таблицы</h2>
+                <button class="button secondary table-expand" type="button" data-table-source="example-table-title">Развернуть таблицу</button>
                 <a class="button secondary example-download" href="./example-assets/razrez-1.xlsx" download="Razrez_1.xlsx">Скачать XLSX</a>
               </div>
               <p class="example-hint">Прокрутите таблицу вправо, чтобы увидеть все слои.</p>
@@ -183,6 +185,13 @@
       </div>
     </div>
     <div class="image-dialog-view"><img id="image-dialog-image" alt="Увеличенный геологический разрез"></div>
+  </dialog>
+  <dialog class="image-dialog table-dialog" aria-labelledby="table-dialog-title">
+    <div class="image-dialog-header">
+      <h2 id="table-dialog-title">Данные таблицы</h2>
+      <button class="button secondary" type="button" id="table-close">Закрыть</button>
+    </div>
+    <div class="table-wrap example-table table-dialog-view" role="region" aria-labelledby="table-dialog-title" tabindex="0"></div>
   </dialog>
 </body>
 </html>
