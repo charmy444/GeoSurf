@@ -21,7 +21,11 @@ const openModelButton = document.querySelector('#open-model');
 const modelError = document.querySelector('#model-error');
 const resultData = document.querySelector('#result-data');
 const resultXlsx = document.querySelector('#result-xlsx');
+const resultTableExpand = resultScreen.querySelector('.table-expand');
 const tableStatus = document.querySelector('#table-status');
+const modelPreview = document.querySelector('#result-model-preview');
+const modelPreviewLabel = document.querySelector('#model-preview-label');
+const examplePreviewSource = modelPreview.getAttribute('src');
 const formats = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 const measures = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
@@ -31,9 +35,11 @@ const historyLimit = 50;
 let currentUrl;
 let currentFile;
 let modelJob;
+let modelPreviewUrl;
 let latestSelection = 0;
 let dragDepth = 0;
 let unsavedHistory;
+const historyPreviewUrls = new Set();
 
 function readHistory() {
   if (unsavedHistory) return unsavedHistory;
@@ -101,27 +107,41 @@ async function recordFile(file) {
 
 function renderHistory() {
   const records = readHistory();
+  for (const url of historyPreviewUrls) URL.revokeObjectURL(url);
+  historyPreviewUrls.clear();
   historyEmpty.hidden = records.length > 0;
   historyList.hidden = records.length === 0;
   historyList.replaceChildren(...records.map(record => {
     const item = document.createElement('li');
-    const details = document.createElement('div');
+    const open = document.createElement(record.id ? 'button' : 'div');
+    const thumbnail = document.createElement('span');
+    const details = document.createElement('span');
     const actions = document.createElement('div');
     const name = document.createElement('strong');
     const time = document.createElement('time');
     details.className = 'history-details';
     actions.className = 'history-actions';
+    open.className = 'history-open';
+    thumbnail.className = 'history-preview';
+    thumbnail.textContent = record.id ? 'Разрез' : 'Файл не сохранён';
     const date = new Date(record.date);
     name.textContent = record.name;
     time.dateTime = date.toISOString();
     time.textContent = dateFormat.format(date);
     details.append(name, time);
     if (record.id) {
-      const open = document.createElement('button');
       open.type = 'button';
-      open.className = 'button secondary';
-      open.textContent = 'Открыть данные';
       open.setAttribute('aria-label', `Открыть данные: ${record.name}`);
+      void fileStore('readonly', store => store.get(record.id)).then(file => {
+        if (!item.isConnected || !file) return;
+        const image = new Image();
+        const url = URL.createObjectURL(file);
+        historyPreviewUrls.add(url);
+        image.alt = '';
+        image.loading = 'lazy';
+        image.src = url;
+        thumbnail.replaceChildren(image);
+      }).catch(() => {});
       open.addEventListener('click', async () => {
         historyError.textContent = '';
         const selection = ++latestSelection;
@@ -134,11 +154,10 @@ function renderHistory() {
           if (selection === latestSelection) historyError.textContent = 'Не удалось открыть файл из истории. Загрузите его заново.';
         }
       });
-      actions.append(open);
     } else {
       const note = document.createElement('span');
       note.className = 'history-note';
-      note.textContent = 'Файл не сохранён. Загрузите его заново.';
+      note.textContent = 'Загрузите файл заново.';
       details.append(note);
     }
     const remove = document.createElement('button');
@@ -160,11 +179,14 @@ function renderHistory() {
       const index = updated.findIndex(entry => record.id ? entry.id === record.id : !entry.id && entry.name === record.name && entry.date === record.date);
       if (index !== -1) updated.splice(index, 1);
       saveHistory(updated);
-      renderHistory();
-      document.querySelector('#history-title').focus({ preventScroll: true });
+      if (!historyScreen.hidden) {
+        renderHistory();
+        document.querySelector('#history-title').focus({ preventScroll: true });
+      }
     });
     actions.append(remove);
-    item.append(details, actions);
+    open.append(thumbnail, details);
+    item.append(open, actions);
     return item;
   }));
 }
@@ -217,6 +239,7 @@ function renderExample() {
     document.querySelector('#example-error').hidden = false;
     table.closest('.table-wrap').hidden = true;
     document.querySelector('.example-download').hidden = true;
+    exampleScreen.querySelector('.table-expand').disabled = true;
     return;
   }
   const head = document.createElement('thead');
@@ -242,6 +265,48 @@ function renderExample() {
 }
 
 renderExample();
+
+const imageDialog = document.querySelector('#project-image');
+const imageDialogView = imageDialog.querySelector('.image-dialog-view');
+const dialogImage = imageDialogView.querySelector('img');
+const imageZoom = document.querySelector('#image-zoom');
+function setImageZoom(zoomed) {
+  imageDialogView.classList.toggle('is-zoomed', zoomed);
+  imageZoom.setAttribute('aria-pressed', String(zoomed));
+  imageZoom.textContent = zoomed ? 'Уменьшить' : 'Увеличить';
+  if (!zoomed) imageDialogView.scrollTo(0, 0);
+}
+imageZoom.addEventListener('click', () => setImageZoom(imageZoom.getAttribute('aria-pressed') !== 'true'));
+for (const button of document.querySelectorAll('.preview-open')) {
+  button.addEventListener('click', () => {
+    const image = button.querySelector('img');
+    dialogImage.src = image.currentSrc || image.src;
+    dialogImage.alt = image.alt;
+    setImageZoom(false);
+    imageDialog.showModal();
+  });
+}
+
+const tableDialog = document.querySelector('#project-table');
+for (const button of document.querySelectorAll('.table-expand')) {
+  button.addEventListener('click', () => {
+    const table = button.closest('.result-panel').querySelector('table').cloneNode(true);
+    table.removeAttribute('id');
+    table.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+    tableDialog.querySelector('.table-dialog-view').replaceChildren(table);
+    tableDialog.showModal();
+  });
+}
+
+const tableResize = new ResizeObserver(entries => {
+  for (const { target } of entries) {
+    if (!target.offsetHeight) continue;
+    const previewHeight = Array.from(target.rows).slice(0, 4)
+      .reduce((height, row) => height + row.getBoundingClientRect().height, 2);
+    target.closest('.table-preview').style.setProperty('--table-preview-height', `${Math.ceil(previewHeight)}px`);
+  }
+});
+document.querySelectorAll('.table-preview table').forEach(table => tableResize.observe(table));
 exampleDownload.addEventListener('click', () => {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   exampleDownload.classList.remove('is-downloading');
@@ -280,6 +345,14 @@ function resetModelJob() {
   modelJob?.controller.abort();
   modelJob = undefined;
   modelError.textContent = '';
+  if (modelPreviewUrl) {
+    URL.revokeObjectURL(modelPreviewUrl);
+    modelPreviewUrl = undefined;
+    modelPreview.src = examplePreviewSource;
+    modelPreview.alt = 'Пример 3D-модели геологического разреза';
+    modelPreviewLabel.textContent = 'Пример 3D-модели';
+  }
+  resultTableExpand.disabled = true;
   resultXlsx.removeAttribute('href');
   resultXlsx.setAttribute('aria-disabled', 'true');
   openModelButton.disabled = false;
@@ -293,6 +366,7 @@ function showResultTable(result, id) {
   const wells = draft.profiles.flatMap(profile => profile.wells);
   const rocks = new Map(draft.classes.map(item => [item.lithology_class_id, item.label]));
   const format = field => Number.isFinite(field?.value) ? measures.format(field.value) : '—';
+  resultTableExpand.disabled = wells.length === 0;
   if (wells.length) {
     resultData.replaceChildren(...wells.map(well => {
       const row = document.createElement('tr');
@@ -323,10 +397,26 @@ async function updateResultTable(job) {
     if (!signal.aborted) showResultTable(result, job.id);
   } catch (problem) {
     if (signal.aborted) return;
+    job.controller.abort();
     modelJob = undefined;
     tableStatus.textContent = problem.message;
     showTableMessage('Данные таблицы пока недоступны.');
   }
+}
+
+function listenForModelPreview(job) {
+  if (!globalThis.BroadcastChannel || job.previewChannel || modelPreviewUrl) return;
+  const channel = new BroadcastChannel(`geosurf-preview-${job.id}`);
+  job.previewChannel = channel;
+  job.controller.signal.addEventListener('abort', () => channel.close(), { once: true });
+  channel.addEventListener('message', ({ data }) => {
+    if (modelJob !== job || !(data instanceof Blob) || data.type !== 'image/jpeg') return;
+    modelPreviewUrl = URL.createObjectURL(data);
+    modelPreview.src = modelPreviewUrl;
+    modelPreview.alt = '3D-модель загруженного разреза';
+    modelPreviewLabel.textContent = 'Модель разреза';
+    channel.close();
+  });
 }
 
 async function showFile(file, addToHistory = true) {
@@ -434,7 +524,11 @@ modelForm.addEventListener('submit', async event => {
     }
     const url = new URL('./viewer/', location.href);
     url.searchParams.set('job', job.id);
-    if (viewer && !viewer.closed) viewer.location.replace(url.href);
+    if (viewer && !viewer.closed) {
+      listenForModelPreview(job);
+      if (job.previewChannel && !modelPreviewUrl) url.searchParams.set('preview', '1');
+      viewer.location.replace(url.href);
+    }
     else if (!viewer) location.assign(url.href);
   } catch (problem) {
     if (viewer && !viewer.closed) viewer.close();

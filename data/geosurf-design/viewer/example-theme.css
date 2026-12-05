@@ -73,25 +73,22 @@ body > .legacy-header { background: var(--background); height: auto; min-height:
   line-height: 1.35;
 }
 #right-panel .truncate { white-space: normal; overflow-wrap: anywhere; }
-#right-panel[hidden] { display: none; }
 .example-inspector-dock {
   position: absolute;
-  inset: calc(.5rem + 52px) clamp(20px, 3vw, 40px) .75rem auto;
+  inset: .5rem 0 .75rem auto;
   z-index: 21;
-  max-width: calc(100% - 40px);
+  max-width: 100%;
   pointer-events: none;
 }
-.legacy-header + main .example-inspector-dock { inset-block-start: .5rem; }
 .example-inspector-dock > * { pointer-events: auto; }
 .example-inspector-dock #right-panel {
   position: relative;
   inset: auto;
-  width: min(var(--panel-width, 340px), calc(100vw - 2 * clamp(20px, 3vw, 40px)));
+  width: min(var(--panel-width, 340px), calc(100vw - var(--panel-tab-width)));
   height: var(--panel-height, 100%);
   max-height: 100%;
   padding-bottom: 18px;
 }
-.legacy-header + main #right-panel { max-height: calc(100% - 52px); }
 #right-panel [class~="grid-cols-3"]:has(> :is(.pal-btn, .bh-btn, [id^="tab-btn-"])) {
   display: flex;
   flex-wrap: wrap;
@@ -145,8 +142,7 @@ body .well-badge { font-size: .875rem; }
   inset: .5rem clamp(20px, 3vw, 40px) auto;
   pointer-events: none;
 }
-.example-view-controls > .glass-panel, .example-heading [data-panel-toggle] { pointer-events: auto; }
-.example-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin: 0 0 8px; }
-.example-heading > div { min-width: 0; }
+.example-view-controls > .glass-panel { pointer-events: auto; }
+.example-heading { margin: 0 0 8px; }
 .example-heading h1 { font-size: clamp(28px, 3.2vw, 49px); }
 .example-heading p { margin-top: 4px; font-size: .9rem; }

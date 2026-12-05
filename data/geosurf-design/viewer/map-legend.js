@@ -1,5 +1,24 @@
 const tileSize = 48;
 
+const rockColors = {
+  weathered: '#a29b84',
+  limestone: '#aeb8b7',
+  schist: '#757a89',
+  porousBasalt: '#626970',
+  basalt: '#4d565d',
+  granite: '#ad9d9f',
+  diorite: '#738a8d',
+  gravel: '#c4b498',
+  metaSandstone: '#a79270',
+  mixedSand: '#d8c49b',
+  clayeySand: '#bdab83',
+  siltySand: '#cabb96',
+  fineSand: '#e5d4ae',
+  metaSilt: '#7f8e98',
+  silt: '#a2b3bd',
+  clay: '#9f9787',
+};
+
 function rockPattern(name) {
   const rock = String(name ?? '').normalize('NFKC').toLowerCase().replaceAll('ё', 'е');
   if (/выветр/.test(rock)) return 'weathered';
@@ -18,6 +37,10 @@ function rockPattern(name) {
   }
   if (/алеврит|алевролит/.test(rock)) return /метаморф|метаалевр/.test(rock) ? 'metaSilt' : 'silt';
   return /(?:^|[^а-я])глин/.test(rock) ? 'clay' : null;
+}
+
+export function rockColor(name) {
+  return rockColors[rockPattern(name)] ?? '#a6a6a0';
 }
 
 function line(ctx, points) {
@@ -119,7 +142,8 @@ export function paintRockTile(canvas, name, fill) {
   ctx.clearRect(0, 0, tileSize, tileSize);
   ctx.fillStyle = fill;
   ctx.fillRect(0, 0, tileSize, tileSize);
-  ctx.fillStyle = ctx.strokeStyle = 'rgba(24, 34, 39, .44)';
+  ctx.fillStyle = ctx.strokeStyle = pattern === 'basalt' || pattern === 'porousBasalt'
+    ? 'rgba(236, 241, 245, .36)' : 'rgba(24, 34, 39, .44)';
   ctx.lineWidth = Math.min(canvas.width, canvas.height) < 40 ? 1.15 : .84;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

@@ -16,20 +16,7 @@ button:disabled, select:disabled { opacity: .46; cursor: default; }
 
 .viewer-shell { max-width: 1536px; margin-inline: auto; padding-inline: clamp(20px, 3vw, 40px); }
 .viewer-page { padding-block: 14px 28px; }
-.viewer-heading {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  position: relative;
-  z-index: 12;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  pointer-events: none;
-}
-.viewer-heading > div { min-width: 0; }
-.viewer-heading [data-panel-toggle] { pointer-events: auto; }
+.viewer-heading { margin: 0; padding-right: 36px; }
 .viewer-heading p:empty { display: none; }
 
 .btn, .tab, .inspector-tabs button {
@@ -58,13 +45,14 @@ button:disabled, select:disabled { opacity: .46; cursor: default; }
 .tab[aria-pressed="true"], .inspector-tabs button[aria-selected="true"] { background: var(--active); color: var(--accent-ink); border-color: var(--accent-border); }
 
 .viewer {
+  position: relative;
   display: grid;
-  grid-template: "heading inspector" auto "stage inspector" 1fr / minmax(0, 1fr) auto;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+  overflow: clip;
 }
-.stage { grid-area: stage; min-width: 0; }
-.viewer .inspector-dock { grid-area: inspector; padding-top: 52px; }
+.stage { min-width: 0; }
+.viewer .inspector-dock { position: absolute; z-index: 11; top: 0; right: 0; }
 .view { position: relative; height: max(410px, calc(100dvh - 230px)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--background); }
 .empty-view, .scene-viewport, #viewport, #scan-view { width: 100%; height: 100%; }
 .empty-view { display: grid; place-items: center; padding: 20px; }
@@ -185,11 +173,22 @@ button:disabled, select:disabled { opacity: .46; cursor: default; }
 .warnings ul { padding-left: 1.2rem; margin-bottom: 0; }
 .warnings li + li { margin-top: 5px; }
 
+@media (min-width: 901px) {
+  .viewer:has(> .inspector-dock[data-expanded="true"]:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .viewer-heading { grid-column: 1; grid-row: 1; }
+  .viewer > .stage { grid-column: 1; grid-row: 2; }
+  .viewer > .inspector-dock[data-expanded="true"] {
+    position: relative;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
 @media (max-width: 760px) {
-  .viewer { position: relative; grid-template: "heading" auto "stage" 1fr / minmax(0, 1fr); }
-  .viewer .inspector-dock { position: absolute; z-index: 11; top: 0; right: 0; max-width: 100%; }
   .view { height: clamp(370px, 60dvh, 570px); }
-  .inspector { width: min(var(--panel-width, 340px), calc(100vw - 40px)); }
+  .inspector { width: min(var(--panel-width, 340px), calc(100vw - 40px - var(--panel-tab-width))); }
 }
 @media (max-width: 410px) {
   .scene-tabs { left: 5px; max-width: calc(100% - 10px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

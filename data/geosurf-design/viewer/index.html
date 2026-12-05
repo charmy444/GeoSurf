@@ -36,7 +36,6 @@
         <h1 id="scene-title"><span id="scene-name">Геологический разрез</span><span class="accent" aria-hidden="true">.</span></h1>
         <p id="status" aria-live="polite"></p>
       </div>
-      <button class="site-return icon-button" type="button" id="inspector-toggle" aria-label="Панель разреза" aria-controls="inspector" aria-expanded="true" data-panel-toggle hidden></button>
     </div>
     <div class="stage">
       <div class="view">
@@ -70,8 +69,9 @@
       <p class="model-note" id="model-note" hidden></p>
     </div>
 
-    <div class="inspector-dock">
-    <aside class="inspector" id="inspector" aria-label="Легенда и данные разреза" data-resizable-panel hidden>
+    <div class="inspector-dock" hidden>
+      <button class="panel-toggle" type="button" id="inspector-toggle" aria-label="Свернуть панель" aria-controls="inspector" aria-expanded="true" data-panel-toggle></button>
+    <aside class="inspector" id="inspector" aria-label="Легенда и данные разреза" data-resizable-panel>
       <div class="inspector-content">
       <div class="inspector-tabs" role="tablist" aria-label="Панель разреза">
         <button type="button" id="legend-tab" role="tab" aria-controls="legend-panel" aria-selected="true">Легенда</button>

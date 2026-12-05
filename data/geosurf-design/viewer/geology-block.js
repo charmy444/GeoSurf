@@ -128,7 +128,7 @@ export function buildBlock(wells, bounds, palette, classes, view, selected) {
   if (first.station > startX) sections.unshift({ ...first, station: startX });
   if (last.station < endX) sections.push({ ...last, station: endX });
 
-  const tone = '#94b47d';
+  const tone = '#91968e';
   const unit = Math.max(10, (bounds.xMax - xMin) / 23);
   const chunks = new Map();
   const point = (station, cross, elevation) => scenePoint(bounds, station, cross, elevation);
@@ -143,7 +143,7 @@ export function buildBlock(wells, bounds, palette, classes, view, selected) {
     for (const i of [0, 1, 2, 0, 2, 3]) {
       const current = points[i];
       chunk.positions.push(current.x, current.y, current.z);
-      chunk.uvs.push((sideways ? current.z : current.x) / unit, current.y / unit);
+      chunk.uvs.push((sideways ? current.z : current.x) / unit, (surface ? current.z : current.y) / unit);
     }
   }
 
@@ -159,11 +159,12 @@ export function buildBlock(wells, bounds, palette, classes, view, selected) {
       const x0 = THREE.MathUtils.lerp(a.station, b.station, t0);
       const x1 = THREE.MathUtils.lerp(a.station, b.station, t1);
       const surface0 = smooth(a.mouth, b.mouth, t0), surface1 = smooth(a.mouth, b.mouth, t1);
-      face([point(x0, crossMin, surface0), point(x1, crossMin, surface1), point(x1, front, surface1), point(x0, front, surface0)], null, focus ? .73 : 1, true);
+      let surfaceName;
       strips.forEach((band, bi) => {
         const top0 = smooth(band.leftTop, band.rightTop, t0), top1 = smooth(band.leftTop, band.rightTop, t1);
         const low0 = smooth(band.leftBottom, band.rightBottom, t0), low1 = smooth(band.leftBottom, band.rightBottom, t1);
         if (top0 === low0 && top1 === low1) return;
+        if (surfaceName === undefined) surfaceName = band.name;
         for (const [cross, shade] of [[front, focus ? .62 : 1], [crossMin, focus ? .57 : .78]]) {
           face([point(x0, cross, low0), point(x1, cross, low1), point(x1, cross, top1), point(x0, cross, top0)], band.name, shade);
         }
@@ -171,6 +172,7 @@ export function buildBlock(wells, bounds, palette, classes, view, selected) {
           traces.push(point(x0, front + nudge, low0), point(x1, front + nudge, low1));
         }
       });
+      face([point(x0, crossMin, surface0), point(x1, crossMin, surface1), point(x1, front, surface1), point(x0, front, surface0)], surfaceName ?? null, focus ? .73 : 1, true);
     }
   }
   const cutContacts = [];
@@ -201,7 +203,7 @@ export function buildBlock(wells, bounds, palette, classes, view, selected) {
       texture.anisotropy = 4;
       textures.set(chunk.name, texture);
     }
-    const color = new THREE.Color(chunk.surface ? tone : chunk.name ? '#ffffff' : unknownRock).multiplyScalar(chunk.shade);
+    const color = new THREE.Color(chunk.name ? '#ffffff' : chunk.surface ? tone : unknownRock).multiplyScalar(chunk.shade);
     const material = new THREE.MeshBasicMaterial({ color, map: textures.get(chunk.name) ?? null, side: THREE.DoubleSide });
     group.add(new THREE.Mesh(geometry, material));
   }

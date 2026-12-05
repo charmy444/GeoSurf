@@ -1965,7 +1965,6 @@
       applyZClipConstant();
       applyExplodePositions();
       rebuildFloatingLabels();
-      updateVisibility();
     }
 
     // =========================================================================
@@ -2256,7 +2255,7 @@
         mesh.position.y = yOff;
         if (mesh.userData.capMesh) mesh.userData.capMesh.position.y = yOff;
       });
-      if (contactsGroup) contactsGroup.visible = document.getElementById('toggle-contacts').checked && explodeFactor < 0.02;
+      updateVisibility();
     }
 
     function updateExplode(val) {
@@ -2297,8 +2296,8 @@
 
     function updateVisibility() {
       if (contactsGroup) contactsGroup.visible = document.getElementById('toggle-contacts').checked && explodeFactor < 0.02;
-      if (waterGroup) waterGroup.visible = document.getElementById('toggle-water').checked;
-      if (oreGroup) oreGroup.visible = document.getElementById('toggle-ore').checked;
+      if (waterGroup) waterGroup.visible = explodeFactor === 0 && document.getElementById('toggle-water').checked;
+      if (oreGroup) oreGroup.visible = explodeFactor === 0 && document.getElementById('toggle-ore').checked;
     }
 
     function setColorPalette(palName) {

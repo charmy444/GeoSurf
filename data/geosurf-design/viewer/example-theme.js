@@ -44,14 +44,4 @@ function setExamplePalette() {
 
 setExamplePalette();
 document.addEventListener('geosurf-theme-changed', setExamplePalette);
-window.addEventListener('DOMContentLoaded', () => {
-  const panelToggle = document.querySelector('[data-panel-toggle]');
-  const panel = document.getElementById('right-panel');
-  panel.hidden = matchMedia('(max-width: 760px)').matches;
-  panelToggle.setAttribute('aria-expanded', String(!panel.hidden));
-  panelToggle.addEventListener('click', () => {
-    panel.hidden = !panel.hidden;
-    panelToggle.setAttribute('aria-expanded', String(!panel.hidden));
-  });
-  setExamplePalette();
-}, { once: true });
+window.addEventListener('DOMContentLoaded', setExamplePalette, { once: true });

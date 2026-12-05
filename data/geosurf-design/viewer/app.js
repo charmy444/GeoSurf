@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { blockBounds, buildBlock, scenePoint, unknownRock, viewBounds } from './geology-block.js';
-import { paintRockTile } from './map-legend.js';
+import { paintRockTile, rockColor } from './map-legend.js';
 import { sectionViewData } from './section-view-data.js';
 
 const byId = id => document.getElementById(id);
@@ -21,7 +21,6 @@ const error = byId('error');
 const numberFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const compactValue = value => value === null ? '—' : numberFormat.format(value);
 const metres = value => value === null ? '—' : `${compactValue(value)} м`;
-const colors = ['#aad2a7', '#f3d28c', '#c7c4e9', '#e7a995', '#e6c19a', '#c78f89', '#dac695', '#7fc9c7', '#a8bdd9', '#e4a6ce'];
 const oreColor = '#e45350';
 const geologyOverlays = window.GeoSurfOverlays;
 let active = null;
@@ -66,8 +65,7 @@ function showInspectorTab(current, focus = false) {
 }
 
 function inspectWell(index, layerIndex) {
-  inspector.hidden = false;
-  inspectorToggle.setAttribute('aria-expanded', 'true');
+  setInspectorExpanded(inspectorToggle, true);
   showInspectorTab(byId('well-tab'));
   selectWell(index, layerIndex);
 }
@@ -594,7 +592,7 @@ function renderLegend(wells, canBuildBlock) {
 function showDataset(result, endpoint) {
   const data = result.draft ? sectionViewData(result.draft) : { wells: [], classes: new Map(), placement: new Map() };
   const { wells, classes } = data;
-  const palette = new Map([...classes.keys()].map((key, index) => [key, colors[index % colors.length]]));
+  const palette = new Map([...classes].map(([key, { label }]) => [key, rockColor(label)]));
   active = { ...data, palette };
   selected = Math.max(0, wells.findIndex(well => well.plottable));
   preferredView = 'block';
@@ -622,9 +620,7 @@ function showDataset(result, endpoint) {
   byId('warnings').hidden = !notes.length;
   byId('empty-view').hidden = true;
   byId('scene-tabs').hidden = false;
-  inspector.hidden = matchMedia('(max-width: 760px)').matches;
-  inspectorToggle.setAttribute('aria-expanded', String(!inspector.hidden));
-  inspectorToggle.hidden = false;
+  inspectorToggle.closest('.inspector-dock').hidden = false;
   byId('well-tab').disabled = !wells.length;
   byId('legend-empty').hidden = false;
   setView();
@@ -639,13 +635,33 @@ function showProgress(message, percent) {
   else progress.removeAttribute('value');
 }
 
+function publishModelPreview(id) {
+  if (!globalThis.BroadcastChannel || !renderer || view === 'scan') return;
+  const source = renderer.domElement;
+  if (!source.width || !source.height) return;
+  const preview = document.createElement('canvas');
+  const scale = Math.min(1, 960 / source.width, 720 / source.height);
+  preview.width = Math.max(1, Math.round(source.width * scale));
+  preview.height = Math.max(1, Math.round(source.height * scale));
+  renderer.render(scene, camera);
+  preview.getContext('2d').drawImage(source, 0, 0, preview.width, preview.height);
+  preview.toBlob(blob => {
+    if (!blob) return;
+    const channel = new BroadcastChannel(`geosurf-preview-${id}`);
+    channel.postMessage(blob);
+    channel.close();
+  }, 'image/jpeg', 0.9);
+}
+
 async function openJob() {
-  const id = new URLSearchParams(location.search).get('job');
+  const params = new URLSearchParams(location.search);
+  const id = params.get('job');
   try {
     const endpoint = GeoSurfJobs.endpoint(id);
     showProgress('Запрашиваем данные разреза…');
     const result = await GeoSurfJobs.result(id, { onProgress: showProgress });
     showDataset(result, endpoint);
+    if (params.get('preview') === '1') publishModelPreview(id);
   } catch (failure) {
     displayError(failure instanceof Error ? failure.message : 'Не удалось загрузить модель.');
   } finally {
@@ -653,10 +669,6 @@ async function openJob() {
   }
 }
 
-inspectorToggle.addEventListener('click', () => {
-  inspector.hidden = !inspector.hidden;
-  inspectorToggle.setAttribute('aria-expanded', String(!inspector.hidden));
-});
 for (const tab of inspectorTabs) {
   tab.addEventListener('click', () => showInspectorTab(tab));
   tab.addEventListener('keydown', event => {

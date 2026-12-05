@@ -33,6 +33,23 @@ function bindSectionPhoto(button) {
   });
 }
 
+function setInspectorExpanded(button, open) {
+  const dock = button.closest('.inspector-dock');
+  const panel = document.getElementById(button.getAttribute('aria-controls'));
+  dock.dataset.expanded = String(open);
+  panel.inert = !open;
+  button.setAttribute('aria-expanded', String(open));
+  button.title = open ? 'Свернуть панель' : 'Раскрыть панель';
+  button.setAttribute('aria-label', button.title);
+}
+
+function bindInspectorDock(button) {
+  setInspectorExpanded(button, !matchMedia('(max-width: 760px)').matches);
+  button.addEventListener('click', () => {
+    setInspectorExpanded(button, button.getAttribute('aria-expanded') === 'false');
+  });
+}
+
 function bindPanelResize(panel) {
   const grip = document.createElement('button');
   grip.type = 'button';
@@ -68,4 +85,5 @@ function bindPanelResize(panel) {
 }
 
 for (const button of document.querySelectorAll('[data-section-photo]')) bindSectionPhoto(button);
+for (const button of document.querySelectorAll('[data-panel-toggle]')) bindInspectorDock(button);
 for (const panel of document.querySelectorAll('[data-resizable-panel]')) bindPanelResize(panel);

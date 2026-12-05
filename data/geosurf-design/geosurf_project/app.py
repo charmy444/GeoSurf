@@ -20,7 +20,7 @@ from .jobs import MAX_IMAGE_BYTES, MAX_WORKBOOK_BYTES, ROOT, JobError, Jobs, dec
 def example_view(read_only: bool = False) -> str:
     """Render the original example or its view-only presentation."""
     source = (ROOT / "geosurf_3d.html").read_text(encoding="utf-8")
-    panel_toggle = ('<button class="site-return icon-button" type="button" aria-label="Панель разреза" '
+    panel_toggle = ('<button class="panel-toggle" type="button" aria-label="Свернуть панель" '
                     'aria-controls="right-panel" aria-expanded="true" data-panel-toggle></button>')
     if read_only:
         marker = "<!-- ==================== MAIN APPLICATION SCRIPT ==================== -->"
@@ -30,12 +30,11 @@ def example_view(read_only: bool = False) -> str:
         markup = re.sub(r'<!-- =+ MODAL: UPLOAD & PIPELINE =+ -->.*?(?=<!-- TOAST CONTAINER -->)',
                         '', markup, flags=re.DOTALL)
         controls = '<div class="absolute top-3 left-3 z-20 flex flex-col gap-2">'
-        title = f"""<div class="page-head example-heading">
+        title = """<div class="page-head example-heading">
         <div>
           <h1>Разрез_1<span class="accent" aria-hidden="true">.</span></h1>
           <p id="header-subtitle">Геологический разрез · Приложение 40</p>
         </div>
-        {panel_toggle}
       </div>"""
         markup = markup.replace(controls, controls.replace("gap-2", "gap-2 example-view-controls") + title, 1)
         source = markup + marker + script
@@ -62,7 +61,7 @@ def example_view(read_only: bool = False) -> str:
                                 "      document.querySelector('[data-section-photo]').hidden = id !== 'razrez-1-app40';\n"
                                 + subtitle_update, 1)
     dock = f"""<div class="inspector-dock example-inspector-dock">
-      {"" if read_only else panel_toggle}
+      {panel_toggle}
       <aside id="right-panel" data-resizable-panel"""
     source = source.replace('<aside id="right-panel"', dock, 1).replace("</aside>", "</aside></div>", 1)
     source = re.sub(r'<!-- Bottom Hint Bar -->.*?(?=</main>)', '', source, count=1, flags=re.DOTALL)

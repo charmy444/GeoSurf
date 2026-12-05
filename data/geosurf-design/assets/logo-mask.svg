@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <filter id="ink-only">
+    <feComponentTransfer>
+      <feFuncA type="linear" slope="1.12" intercept="-0.12"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
