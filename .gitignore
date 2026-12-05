@@ -12,7 +12,6 @@ docs/original/private/
 
 node_modules/
 frontend/dist/
-frontend/example-assets
 playwright-report/
 test-results/
 .DS_Store
