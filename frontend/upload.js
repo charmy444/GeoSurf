@@ -130,7 +130,7 @@ function renderHistory() {
     open.append(preview, details);
     if (record.id) {
       void fileStore('readonly', store => store.get(record.id)).then(file => {
-        if (!file || renderVersion !== historyRenderVersion) return;
+        if (!file || !item.isConnected || renderVersion !== historyRenderVersion) return;
         const url = URL.createObjectURL(file);
         historyImageUrls.push(url);
         const image = document.createElement('img');
@@ -176,7 +176,15 @@ function renderHistory() {
       const index = updated.findIndex(entry => record.id ? entry.id === record.id : !entry.id && entry.name === record.name && entry.date === record.date);
       if (index !== -1) updated.splice(index, 1);
       saveHistory(updated);
-      renderHistory();
+      const imageUrl = preview.querySelector('img')?.src;
+      if (imageUrl) {
+        URL.revokeObjectURL(imageUrl);
+        historyImageUrls = historyImageUrls.filter(url => url !== imageUrl);
+      }
+      item.remove();
+      const isEmpty = historyList.children.length === 0;
+      historyEmpty.hidden = !isEmpty;
+      historyList.hidden = isEmpty;
       document.querySelector('#history-title').focus({ preventScroll: true });
     });
     item.append(open, remove);
