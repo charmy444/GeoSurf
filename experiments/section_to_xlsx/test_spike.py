@@ -93,6 +93,22 @@ class ExportFormatTests(unittest.TestCase):
             self.assertEqual(cells[1][:7],(12,100,90,82.5,'Пески',None,None))
             self.assertTrue((Path(d)/'result_проверка.xlsx').exists())
 
+    def test_model_ore_candidate_can_be_exported_as_draft(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        row = {'number': '12', 'mouth_elevation_m': 100, 'layers': [],
+               'ore_intervals': [{'category': 'gte_0_01', 'top_depth_m': 10,
+                                  'bottom_depth_m': 12, 'confirmed': False}]}
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'result.xlsx'
+            export([row], path, Path('section.jpg'), include_unconfirmed_ore=True)
+            sheet = load_workbook(path, data_only=True).active
+            self.assertEqual((sheet.cell(2, 4).value, sheet.cell(2, 5).value), (10, 12))
+            audit = load_workbook(Path(d) / 'result_проверка.xlsx', data_only=True)
+            self.assertEqual(audit['Оруденение'].cell(2, 8).value, 'Проверить')
+
     def test_geometry_candidates_only_go_to_review(self):
         import tempfile
         from pathlib import Path

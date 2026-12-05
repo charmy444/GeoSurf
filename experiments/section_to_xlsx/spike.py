@@ -13,6 +13,7 @@ import urllib.request
 
 from PIL import Image
 from openpyxl import Workbook
+from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -92,7 +93,7 @@ def output_headers(layer_count):
 def audit_path(output):
     return output.with_name(output.stem + '_проверка.xlsx')
 
-def export(rows, output, source):
+def export(rows, output, source, include_unconfirmed_ore=False):
     audit_output=audit_path(output)
     if output.exists() or audit_output.exists():
         raise FileExistsError('Выходной файл или файл проверки уже существует')
@@ -124,6 +125,7 @@ def export(rows, output, source):
                 values.extend([layer.get('bottom_elevation_m'),layer.get('description')])
         values.extend([None]*(2*(layer_count-len(layers))))
         first_ore = (None, None)
+        first_ore_draft = False
         intervals = r.get('ore_intervals') or []
         if not intervals:
             review.append([excel_number, 'Оруденение', None, 'Не извлечено: пустые ячейки не означают отсутствие'])
@@ -150,19 +152,29 @@ def export(rows, output, source):
             if percent is not None and (type(percent) not in (int, float) or not math.isfinite(percent) or not 0 <= percent <= 100):
                 raise ValueError(f'Некорректное содержание для скважины {number}')
             category_conflict = percent is not None and ((percent >= .01) != (category == 'gte_0_01'))
-            disputed = (interval.get('confirmed') is not True or bool(interval.get('disputed'))
-                        or category_conflict or (depth is not None and bottom > depth) or 'number' in conflicts)
+            conflicting = (bool(interval.get('disputed')) or category_conflict
+                           or (depth is not None and bottom > depth) or 'number' in conflicts)
+            disputed = interval.get('confirmed') is not True or conflicting
             ore_sheet.append([excel_number, category, top, bottom,
                               round(mouth-top, 3) if mouth is not None else None,
                               round(mouth-bottom, 3) if mouth is not None else None,
                               percent, 'Проверить' if disputed else 'Подтверждён во входном JSON', interval.get('source')])
-            if category == 'gte_0_01' and not disputed and first_ore[0] is None:
+            if (category == 'gte_0_01' and not conflicting and first_ore[0] is None
+                    and (not disputed or include_unconfirmed_ore)):
                 first_ore = (top, bottom)
+                first_ore_draft = disputed
+                if disputed:
+                    review.append([excel_number, 'Оруденение', f'{top}–{bottom}',
+                                   'Предварительные значения в основной таблице; проверить по разрезу'])
         values.extend(first_ore)
         crop_index = r.get('crop_index')
         # A geometric false positive must not become an unnamed well in Sheet1.
         if crop_index is None or excel_number is not None:
             sheet.append(values)
+            if first_ore_draft:
+                for column in (ore_column, ore_column + 1):
+                    sheet.cell(sheet.max_row, column).comment = Comment(
+                        'Предварительное значение модели. Проверьте разрез и книгу проверки.', 'GeoSurf')
         review_id = excel_number if excel_number is not None else (
             f'Кандидат {crop_index:02d}' if crop_index is not None else None
         )

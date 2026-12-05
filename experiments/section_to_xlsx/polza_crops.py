@@ -123,7 +123,7 @@ def main():
     try:
         rows=prepare_rows(json.loads(result_text))
         (args.output_dir/'recognized.json').write_text(json.dumps({'rows':rows},ensure_ascii=False,indent=2),encoding='utf-8')
-        export(rows,args.output_dir/'result.xlsx',args.image)
+        export(rows,args.output_dir/'result.xlsx',args.image,include_unconfirmed_ore=True)
     except (ValueError,TypeError,KeyError) as error:
         raise SystemExit(f'Ответ сохранён, но Excel не создан: {error}')
     print(f"Ответ: {len(rows)} скважин, {sum(len(r['layers']) for r in rows)} слоёв; {metadata['elapsed_s']} с; usage={metadata['usage']}")
