@@ -28,6 +28,28 @@ class PipelineTests(unittest.TestCase):
 
 
 class ExportFormatTests(unittest.TestCase):
+    def test_ore_depth_pair_matches_template_and_keeps_both_categories(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        row = {'number': '12', 'mouth_elevation_m': 100, 'total_depth_m': 50,
+               'ore_intervals': [
+                   {'category': 'gte_0_01', 'top_depth_m': 34, 'bottom_depth_m': 36, 'confirmed': True},
+                   {'category': 'below_0_01', 'top_depth_m': 4, 'bottom_depth_m': 5},
+                   {'category': 'gte_0_01', 'top_depth_m': 14, 'bottom_depth_m': 16, 'confirmed': True},
+                   {'category': 'gte_0_01', 'top_depth_m': 9, 'bottom_depth_m': 11, 'disputed': True},
+               ]}
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'result.xlsx'
+            export([row], output, Path('section.jpg'))
+            sheet = load_workbook(output, data_only=True).active
+            self.assertIn('AN1:AO1', sheet.merged_cells)
+            self.assertEqual((sheet['AN2'].value, sheet['AO2'].value), (14, 16))
+            audit = load_workbook(output.with_name('result_проверка.xlsx'), data_only=True)
+            self.assertEqual(list(audit['Оруденение'].values)[1][1:5], ('below_0_01', 4, 5, 96))
+            self.assertEqual(len(list(audit['Оруденение'].values)), 5)
+
     def test_exact_template_columns_and_layer_values(self):
         import tempfile
         from pathlib import Path

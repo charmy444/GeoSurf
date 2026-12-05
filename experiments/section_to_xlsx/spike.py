@@ -85,7 +85,7 @@ def ocr(image_path, psm=11):
 
 OUTPUT_HEADERS = (["Номер скважины", "Абсолютная отметка устья", "Абсолютная отметка уровня подземных вод"]
                   + [name for n in range(1,19) for name in (f"Абсолютная отметка подошвы слоя {n}", f"Описание слоя {n}")]
-                  + ["Урановые оруднения с бортовым содержанием 0.01% и более"])
+                  + ["Урановые оруднения с бортовым содержанием 0.01% и более", None])
 
 def audit_path(output):
     return output.with_name(output.stem + '_проверка.xlsx')
@@ -96,11 +96,17 @@ def export(rows, output, source):
         raise FileExistsError('Выходной файл или файл проверки уже существует')
     book=Workbook(); sheet=book.active; sheet.title='Sheet1'
     sheet.append(OUTPUT_HEADERS)
+    sheet.merge_cells('AN1:AO1')
     audit=Workbook(); review=audit.active; review.title='Проверка'
     review.append(['Скважина','Поле','Вариант / описание','Источник или причина'])
+    ore_sheet = audit.create_sheet('Оруденение')
+    ore_sheet.append(['Скважина', 'Категория', 'Глубина кровли, м', 'Глубина подошвы, м',
+                      'Отметка кровли, м', 'Отметка подошвы, м', 'Содержание, %', 'Статус', 'Источник'])
     for r in rows:
         number = r.get('number')
-        excel_number = int(number) if isinstance(number,str) and number.isdigit() and (len(number) == 1 or not number.startswith('0')) else number
+        canonical_number = (isinstance(number, str) and number.isascii() and number.isdigit()
+                            and len(number) <= 15 and (len(number) == 1 or not number.startswith('0')))
+        excel_number = int(number) if canonical_number else number
         conflicts = r.get('conflicts', [])
         values=[None if 'number' in conflicts else excel_number,
                 None if 'mouth_elevation_m' in conflicts else r.get('mouth_elevation_m'),
@@ -112,13 +118,44 @@ def export(rows, output, source):
                 values.extend([None,None])
             else:
                 values.extend([layer.get('bottom_elevation_m'),layer.get('description')])
-        values.extend([None]*(36-2*len(layers))); values.append(None)
+        values.extend([None]*(36-2*len(layers)))
+        first_ore = (None, None)
+        intervals = r.get('ore_intervals', [])
+        if not intervals:
+            review.append([excel_number, 'Оруденение', None, 'Не извлечено: пустые ячейки не означают отсутствие'])
+        for interval in intervals:
+            top = interval['top_depth_m']
+            bottom = interval['bottom_depth_m']
+            category = interval['category']
+            if category not in ('below_0_01', 'gte_0_01'):
+                raise ValueError(f'Неизвестная категория оруденения для скважины {number}')
+            if any(type(value) not in (int, float) or not math.isfinite(value) for value in (top, bottom)) or not 0 <= top < bottom:
+                raise ValueError(f'Некорректные границы оруденения для скважины {number}')
+        for interval in sorted(intervals, key=lambda item: item['top_depth_m']):
+            top = interval['top_depth_m']
+            bottom = interval['bottom_depth_m']
+            category = interval['category']
+            mouth = values[1]
+            depth = r.get('total_depth_m')
+            percent = interval.get('percent')
+            if percent is not None and (type(percent) not in (int, float) or not math.isfinite(percent) or not 0 <= percent <= 100):
+                raise ValueError(f'Некорректное содержание для скважины {number}')
+            category_conflict = percent is not None and ((percent >= .01) != (category == 'gte_0_01'))
+            disputed = (interval.get('confirmed') is not True or bool(interval.get('disputed'))
+                        or category_conflict or (depth is not None and bottom > depth) or 'number' in conflicts)
+            ore_sheet.append([excel_number, category, top, bottom,
+                              round(mouth-top, 3) if mouth is not None else None,
+                              round(mouth-bottom, 3) if mouth is not None else None,
+                              percent, 'Проверить' if disputed else 'Подтверждён во входном JSON', interval.get('source')])
+            if category == 'gte_0_01' and not disputed and first_ore[0] is None:
+                first_ore = (top, bottom)
+        values.extend(first_ore)
         sheet.append(values)
         review.append([excel_number,'Статус','Требует ручной проверки',str(source)])
         if r.get('approximate_ocr_label'):
             review.append([excel_number,'Подпись OCR',r['approximate_ocr_label'],'Приблизительное совпадение номера: проверьте фрагмент'])
             review.append([excel_number,'Возможная отметка воды',r.get('groundwater_elevation_m'),'Не подтверждена: приблизительная привязка фрагмента'])
-        if not r.get('local'):
+        if 'local' in r and not r['local']:
             review.append([excel_number,'Повторная проверка',None,'OCR не нашёл фрагмент или модель не вернула единственный ответ'])
             for field in FIELDS[1:]:
                 review.append([excel_number,field,str(r.get(field)), 'Непроверенный ответ по всему разрезу'])
@@ -140,7 +177,7 @@ def export(rows, output, source):
         if not layers:
             review.append([excel_number,'Слои',None,'Пока не извлечены: пустые ячейки не означают отсутствие слоёв'])
         if r.get('ocr'): review.append([excel_number,'OCR',r['ocr'],'Распознавание фрагмента'])
-    for ws in (sheet,review):
+    for ws in (sheet,review,ore_sheet):
         ws.freeze_panes='B2'; ws.auto_filter.ref=ws.dimensions
         for cell in ws[1]: cell.font=Font(bold=True,color='FFFFFF'); cell.fill=PatternFill('solid',fgColor='25475F')
         for row in ws.iter_rows(min_row=2):
@@ -148,17 +185,26 @@ def export(rows, output, source):
                 if isinstance(cell.value,str): cell.data_type='s'
     for col in range(1,len(OUTPUT_HEADERS)+1): sheet.column_dimensions[get_column_letter(col)].width=31 if col<=3 or col%2==0 else 45
     for col,width in enumerate([20,28,58,68],1): review.column_dimensions[get_column_letter(col)].width=width
+    for col,width in enumerate([20,18,23,24,23,24,18,24,68],1): ore_sheet.column_dimensions[get_column_letter(col)].width=width
     book.save(output); audit.save(audit_output)
 
 def main():
     parser=argparse.ArgumentParser(description='Эксперимент: изображение → таблица скважин')
     parser.add_argument('image',type=Path); parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--calibration',type=Path,help='JSON с вручную проверенными координатами скважин')
+    parser.add_argument('--results-json',type=Path,help='Экспорт готовых строк из JSON без повторного распознавания')
     args=parser.parse_args()
     if args.output.exists() or audit_path(args.output).exists() or args.output.resolve() == args.image.resolve() or audit_path(args.output).resolve() == args.image.resolve():
         parser.error('Выходной файл уже существует или совпадает с исходным; укажите новый путь')
-    image=Image.open(args.image).convert('RGB')
     args.output.parent.mkdir(parents=True,exist_ok=True)
+    if args.results_json:
+        if args.calibration:
+            parser.error('--calibration используется только при распознавании')
+        data=json.loads(args.results_json.read_text())
+        export(data['rows'],args.output,args.image)
+        print('Готово:',args.output,flush=True)
+        return
+    image=Image.open(args.image).convert('RGB')
     debug=Path(tempfile.mkdtemp(prefix=args.output.stem+'_details_', dir=args.output.parent))
     print('Распознаю разрез целиком...',flush=True)
     wells=ask(args.image.read_bytes())

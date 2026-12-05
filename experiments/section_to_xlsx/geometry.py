@@ -9,6 +9,78 @@ import numpy as np
 from PIL import Image
 
 @dataclass(frozen=True)
+class WellAxis:
+    x_start: int
+    y_start: int
+    x_end: int
+    y_end: int
+    ink_fraction: float
+
+
+def well_axis_candidates(image):
+    """Propose long, nearly vertical strokes on an upright full-page profile."""
+    width, height = image.size
+    scaled_width = min(width, 3200)
+    scaled_height = max(1, round(height * scaled_width / width))
+    if scaled_height < 32 or scaled_width < 32:
+        return []
+    resized = image.convert('RGB').resize((scaled_width, scaled_height), Image.Resampling.BOX)
+    pixels = np.asarray(resized, dtype=np.int16)
+    ink = (pixels.min(axis=2) < 200) & (np.ptp(pixels, axis=2) < 45)
+    rows = np.arange(scaled_height)
+    columns = np.arange(scaled_width)
+    middle = scaled_height // 2
+    block_size = max(3, min(8, scaled_height // 100))
+    num_blocks = scaled_height // block_size
+    proposals = []
+
+    for slope in np.arange(-.052, .053, .0015):
+        x = columns[None, :] + np.rint((rows[:, None] - middle) * slope).astype(int)
+        inside = (x >= 0) & (x < scaled_width)
+        aligned = ink[rows[:, None], np.clip(x, 0, scaled_width - 1)] & inside
+        counts = aligned[:num_blocks * block_size].reshape(num_blocks, block_size, scaled_width).sum(axis=1)
+        hits = counts >= np.ceil(block_size * .375)
+        hits[1:-1] |= hits[:-2] & hits[2:]
+        run = np.zeros(scaled_width, dtype=int)
+        for index, row in enumerate(hits):
+            run = np.where(row, run + 1, 0)
+            ends = ~hits[index + 1] if index + 1 < num_blocks else True
+            for col in np.flatnonzero(ends & (run * block_size >= scaled_height * .12)):
+                y_start = (index - run[col] + 1) * block_size
+                y_end = (index + 1) * block_size
+                if not (.05 * scaled_height < y_start < .46 * scaled_height
+                        and y_end < .80 * scaled_height and .03 * scaled_width < col < .97 * scaled_width):
+                    continue
+                fraction = counts[y_start // block_size:index + 1, col].mean() / block_size
+                if fraction < .5:
+                    continue
+                proposals.append((fraction * (y_end - y_start), col, y_start, y_end, slope, fraction))
+
+    def same_stroke(first, second):
+        _, col_a, start_a, end_a, slope_a, _ = first
+        _, col_b, start_b, end_b, slope_b, _ = second
+        start, end = max(start_a, start_b), min(end_a, end_b)
+        if start >= end:
+            return False
+        y = (start + end) / 2
+        return abs(col_a - col_b + (y - middle) * (slope_a - slope_b)) < max(4, scaled_width * .008)
+
+    chosen = []
+    for proposal in sorted(proposals, reverse=True):
+        if not any(same_stroke(proposal, other) for other in chosen):
+            chosen.append(proposal)
+
+    def x_original(col, y, slope):
+        return round((col + (y - middle) * slope) * width / scaled_width)
+
+    return [
+        WellAxis(x_original(col, start, slope), round(start * height / scaled_height),
+                 x_original(col, end, slope), round(end * height / scaled_height), round(float(fraction), 3))
+        for _, col, start, end, slope, fraction in sorted(chosen, key=lambda proposal: proposal[1])
+    ]
+
+
+@dataclass(frozen=True)
 class Candidate:
     y_pixel: int
     elevation_m: float
