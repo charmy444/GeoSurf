@@ -294,8 +294,8 @@ h1 {
 .model-empty p { max-width: 280px; margin: 0; font-size: 14px; }
 .model-empty .button { margin: 0; }
 
-.example-layout { display: grid; gap: 20px; }
-.example-image-card { padding: clamp(18px, 2.2vw, 28px); }
+.example-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+.example-image-card { grid-column: 1 / -1; padding: clamp(18px, 2.2vw, 28px); }
 .example-image-card h2 { margin: 0 0 18px; font-size: 22px; font-weight: 500; }
 .example-image-card img { display: block; width: 100%; height: auto; }
 .example-download { display: inline-flex; align-items: center; text-decoration: none; }
@@ -336,7 +336,7 @@ h1 {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sidebar { flex-direction: row; flex-wrap: wrap; padding-top: 18px; }
   main { padding-top: 28px; }
-  .results-grid { grid-template-columns: minmax(0, 1fr); }
+  .results-grid, .example-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 1050px) {
