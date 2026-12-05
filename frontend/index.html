@@ -12,23 +12,23 @@
   <script src="./upload.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#workspace">К загрузке разреза</a>
+  <a class="skip-link" href="#workspace">К содержимому</a>
   <div class="shell">
     <header class="header">
-      <span class="brand">GeoSurf</span>
+      <a class="brand" href="./" data-home>GeoSurf</a>
       <span class="header-label">Рабочее пространство</span>
     </header>
 
     <div class="layout">
-      <aside class="sidebar" aria-label="Текущий раздел">
-        <span class="current-section"><span class="home-icon" aria-hidden="true"></span>Главная</span>
-      </aside>
+      <nav class="sidebar" aria-label="Разделы">
+        <a class="current-section" href="./" data-home><span class="home-icon" aria-hidden="true"></span>Главная</a>
+      </nav>
 
       <main id="workspace" tabindex="-1">
-        <section class="hero" aria-labelledby="page-title" data-enter>
+        <section id="upload-screen" class="hero" aria-labelledby="page-title" data-enter>
           <div class="wrap">
             <div class="page-head">
-              <h1 id="page-title">Загрузите разрез<span class="accent" aria-hidden="true">.</span></h1>
+              <h1 id="page-title" tabindex="-1">Загрузите разрез<span class="accent" aria-hidden="true">.</span></h1>
               <p>Откройте изображение геологического разреза.</p>
             </div>
 
@@ -39,23 +39,76 @@
                   <h2>Перетащите файл сюда</h2>
                   <p>или выберите его на устройстве</p>
                 </div>
-                <div id="preview" class="preview" hidden>
-                  <img id="preview-image" alt="Загруженный геологический разрез">
-                  <h2 id="file-name"></h2>
-                  <p id="file-size"></p>
-                </div>
                 <button id="choose" class="button" type="button" aria-describedby="file-formats">
                   Выбрать файл
                 </button>
-                <input id="file-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
                 <p id="file-formats" class="file-formats">JPG или PNG · до 50 МБ</p>
                 <p id="file-error" class="error" role="alert"></p>
-                <p id="file-status" class="visually-hidden" role="status"></p>
               </div>
             </div>
             <p class="privacy">Изображение остаётся на вашем устройстве.</p>
           </div>
         </section>
+
+        <section id="result-screen" aria-labelledby="result-title" hidden>
+          <div class="page-head">
+            <p class="overline">Рабочее пространство / файл</p>
+            <h1 id="result-title" tabindex="-1">Ваши данные<span class="accent" aria-hidden="true">.</span></h1>
+            <p>Изображение и рабочие материалы проекта.</p>
+          </div>
+
+          <div class="card file-summary">
+            <div class="file-actions">
+              <span id="file-format" class="file-badge" aria-hidden="true"></span>
+              <div class="file-details">
+                <p id="file-name" class="file-name"></p>
+                <p id="file-size" class="file-meta"></p>
+              </div>
+              <button id="replace" class="button secondary" type="button">Загрузить другой файл</button>
+              <p id="replace-error" class="error" role="alert"></p>
+            </div>
+            <figure class="section-preview">
+              <figcaption>Разрез</figcaption>
+              <img id="preview-image" alt="Загруженный геологический разрез">
+            </figure>
+          </div>
+
+          <div class="results-grid">
+            <section class="card result-panel" aria-labelledby="table-title">
+              <div class="panel-heading">
+                <h2 id="table-title">Данные таблицы</h2>
+                <button class="button secondary" type="button" disabled>Скачать XLSX</button>
+              </div>
+              <div class="table-wrap" role="region" aria-labelledby="table-title" tabindex="0">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Скважина</th>
+                      <th scope="col">Устье, м</th>
+                      <th scope="col">Уровень воды, м</th>
+                      <th scope="col">Порода</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="empty-table" colspan="4">Данные появятся после обработки изображения.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="processing-note">Распознавание данных пока не подключено.</p>
+            </section>
+
+            <section class="card result-panel model-panel" aria-labelledby="model-title">
+              <h2 id="model-title">3D-модель</h2>
+              <div class="model-empty">
+                <p>Модель будет доступна после обработки изображения.</p>
+                <button class="button" type="button" disabled>Открыть 3D-модель</button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <input id="file-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
+        <p id="file-status" class="visually-hidden" role="status"></p>
       </main>
     </div>
 

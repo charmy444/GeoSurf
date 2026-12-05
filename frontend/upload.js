@@ -1,10 +1,12 @@
 const input = document.querySelector('#file-input');
 const choose = document.querySelector('#choose');
+const replace = document.querySelector('#replace');
 const dropZone = document.querySelector('#drop-zone');
-const intro = document.querySelector('#drop-intro');
-const preview = document.querySelector('#preview');
+const uploadScreen = document.querySelector('#upload-screen');
+const resultScreen = document.querySelector('#result-screen');
 const previewImage = document.querySelector('#preview-image');
-const error = document.querySelector('#file-error');
+const uploadError = document.querySelector('#file-error');
+const replaceError = document.querySelector('#replace-error');
 const status = document.querySelector('#file-status');
 const formats = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 
@@ -12,10 +14,48 @@ let currentUrl;
 let latestSelection = 0;
 let dragDepth = 0;
 
+function showScreen(showResult) {
+  uploadScreen.hidden = showResult;
+  resultScreen.hidden = !showResult;
+  document.title = showResult ? 'GeoSurf — ваши данные' : 'GeoSurf — загрузка разреза';
+  document.querySelector(showResult ? '#result-title' : '#page-title').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function clearMessages() {
+  uploadError.textContent = '';
+  replaceError.textContent = '';
+  status.textContent = '';
+}
+
+function showLocation() {
+  latestSelection++;
+  clearMessages();
+  const fileRequested = location.hash === '#file';
+  if (fileRequested && !currentUrl) history.replaceState(null, '', location.href.split('#')[0]);
+  showScreen(fileRequested && Boolean(currentUrl));
+}
+
+window.addEventListener('popstate', showLocation);
+if (location.hash === '#file') history.replaceState(null, '', location.href.split('#')[0]);
+
+document.querySelectorAll('[data-home]').forEach(link => {
+  link.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!resultScreen.hidden) history.pushState(null, '', location.href.split('#')[0]);
+    showLocation();
+  });
+});
+
+document.querySelector('.skip-link').addEventListener('click', event => {
+  event.preventDefault();
+  document.querySelector('#workspace').focus();
+});
+
 async function showFile(file) {
   const selection = ++latestSelection;
-  error.textContent = '';
-  status.textContent = '';
+  clearMessages();
   try {
     if (!/\.(?:jpe?g|png)$/i.test(file.name)) {
       throw new Error('Выберите изображение JPG или PNG.');
@@ -24,7 +64,8 @@ async function showFile(file) {
       throw new Error('Выберите файл размером до 50 МБ.');
     }
     const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-    const signature = /\.png$/i.test(file.name)
+    const isPng = /\.png$/i.test(file.name);
+    const signature = isPng
       ? [137, 80, 78, 71, 13, 10, 26, 10]
       : [255, 216, 255];
     if (!signature.every((byte, index) => byte === header[index])) {
@@ -50,21 +91,25 @@ async function showFile(file) {
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = url;
 
+    const fileFormat = isPng ? 'PNG' : 'JPEG';
+    document.querySelector('#file-format').textContent = fileFormat;
     document.querySelector('#file-name').textContent = file.name;
-    document.querySelector('#file-size').textContent = `${image.naturalWidth} × ${image.naturalHeight} px · ${formats.format(file.size / 1024)} КБ`;
-    intro.hidden = true;
-    preview.hidden = false;
-    choose.textContent = 'Выбрать другой файл';
+    document.querySelector('#file-size').textContent = `${fileFormat} · ${formats.format(file.size / 1024)} КБ`;
+    if (resultScreen.hidden) {
+      history.pushState(null, '', '#file');
+      showScreen(true);
+    }
     status.textContent = `Открыт файл ${file.name}.`;
   } catch (problem) {
     if (selection === latestSelection) {
-      const suffix = currentUrl ? ' Предыдущее изображение осталось открытым.' : '';
-      error.textContent = problem.message + suffix;
+      if (resultScreen.hidden) uploadError.textContent = problem.message;
+      else replaceError.textContent = problem.message + ' Предыдущее изображение осталось открытым.';
     }
   }
 }
 
 choose.addEventListener('click', () => input.click());
+replace.addEventListener('click', () => input.click());
 input.addEventListener('change', () => {
   const [file] = input.files;
   input.value = '';
@@ -103,6 +148,7 @@ dropZone.addEventListener('drop', event => {
   if (files?.length === 1) void showFile(files[0]);
   else if (files?.length > 1) {
     latestSelection++;
-    error.textContent = 'Перетащите одно изображение.';
+    clearMessages();
+    uploadError.textContent = 'Перетащите одно изображение.';
   }
 });
