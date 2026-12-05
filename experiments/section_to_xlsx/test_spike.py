@@ -28,6 +28,59 @@ class PipelineTests(unittest.TestCase):
 
 
 class ExportFormatTests(unittest.TestCase):
+    def test_missing_legend_label_keeps_valid_interval_with_review_heading(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        row = {'number': '1', 'ore_intervals': [
+            {'category': None, 'legend_label': None, 'top_depth_m': 5, 'bottom_depth_m': 7}]}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'result.xlsx'
+            export([row], out, Path('section.jpg'), mark_unknown=True)
+            sheet = load_workbook(out).active
+            self.assertEqual(sheet['F1'].value, 'Урановый интервал — необходима ручная проверка')
+            self.assertEqual((sheet['F2'].value, sheet['G2'].value), (5, 7))
+
+    def test_selected_ore_interval_is_not_repeated_in_legend_columns(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        label = 'Рудное тело по легенде'
+        rows = [{'number': '8500', 'ore_intervals': [
+            {'category': 'gte_0_01', 'percent': .01, 'legend_label': label, 'top_depth_m': 19.65, 'bottom_depth_m': 42.55},
+            {'category': 'gte_0_01', 'percent': .02, 'legend_label': label, 'top_depth_m': 50, 'bottom_depth_m': 51},
+            {'category': 'below_0_01', 'percent': .008, 'legend_label': 'Другая категория', 'top_depth_m': 55, 'bottom_depth_m': 56},
+        ]}]
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'result.xlsx'
+            export(rows, out, Path('section.jpg'), include_unconfirmed_ore=True, include_all_ore_sheet=True, require_ore_percent=True)
+            book = load_workbook(out)
+            sheet = book.active
+            self.assertEqual([sheet.cell(2, c).value for c in range(4, 10)], [19.65, 42.55, 50, 51, 55, 56])
+            self.assertEqual(sheet.max_column, 9)
+            self.assertEqual(book['Все интервалы'].max_row, 4)
+
+    def test_unknown_values_marked_but_unused_layer_cells_are_blank(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        rows = [{'number': '1', 'mouth_elevation_m': None, 'groundwater_elevation_m': None,
+                 'layers': [{'bottom_elevation_m': None, 'description': None}]},
+                {'number': '2', 'mouth_elevation_m': 100, 'groundwater_elevation_m': 90,
+                 'layers': [{'bottom_elevation_m': 80, 'description': 'Глины'},
+                            {'bottom_elevation_m': 70, 'description': 'Пески'}]}]
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / 'result.xlsx'
+            export(rows, out, Path('section.jpg'), mark_unknown=True)
+            sheet = load_workbook(out).active
+            marker = 'Необходима ручная проверка'
+            self.assertEqual([sheet.cell(2, c).value for c in range(2, 6)], [marker] * 4)
+            self.assertIsNone(sheet.cell(2, 6).value)
+            self.assertIsNone(sheet.cell(2, 7).value)
+
     def test_invalid_or_out_of_well_intervals_do_not_create_legend_columns(self):
         import tempfile
         from pathlib import Path

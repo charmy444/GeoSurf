@@ -101,8 +101,27 @@ def legend_interval_valid(interval, row):
             and 0 <= top < bottom
             and (depth is None or (type(depth) in (int, float) and math.isfinite(depth) and bottom <= depth)))
 
+def selected_main_interval(row, include_unconfirmed_ore, require_ore_percent):
+    eligible = []
+    for interval in row.get('ore_intervals') or []:
+        percent = interval.get('percent')
+        if (interval.get('category') != 'gte_0_01' or not legend_interval_valid(interval, row)
+                or (percent is None and require_ore_percent)
+                or (percent is not None and (type(percent) not in (int, float)
+                    or not math.isfinite(percent) or not .01 <= percent <= 100))
+                or (interval.get('confirmed') is not True and not include_unconfirmed_ore)):
+            continue
+        eligible.append(interval)
+    return min(eligible, key=lambda item: item['top_depth_m'], default=None)
+
+def interval_legend_label(interval, mark_unknown):
+    label = interval.get('legend_label')
+    if isinstance(label, str) and label.strip():
+        return label.strip()
+    return 'Урановый интервал — необходима ручная проверка' if mark_unknown else None
+
 def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_sheet=False,
-           require_ore_percent=False):
+           require_ore_percent=False, mark_unknown=False):
     audit_output=audit_path(output)
     if output.exists() or audit_output.exists():
         raise FileExistsError('Выходной файл или файл проверки уже существует')
@@ -112,10 +131,10 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
     legend_counts = {}
     for row in rows:
         counts = {}
+        selected = selected_main_interval(row, include_unconfirmed_ore, require_ore_percent)
         for interval in row.get('ore_intervals') or []:
-            label = interval.get('legend_label')
-            if isinstance(label, str) and label.strip() and legend_interval_valid(interval, row):
-                label = label.strip()
+            label = interval_legend_label(interval, mark_unknown)
+            if interval is not selected and label is not None and legend_interval_valid(interval, row):
                 counts[label] = counts.get(label, 0) + 1
         for label, count in counts.items():
             legend_counts[label] = max(legend_counts.get(label, 0), count)
@@ -125,6 +144,8 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
     sheet.append(headers)
     ore_column = 4 + 2 * layer_count
     sheet.merge_cells(start_row=1, start_column=ore_column, end_row=1, end_column=ore_column+1)
+    sheet.cell(1, ore_column).comment = Comment(
+        'Первый столбец — глубина кровли, второй — глубина подошвы, м от устья.', 'GeoSurf')
     for col in range(ore_column + 2, len(headers) + 1, 2):
         sheet.merge_cells(start_row=1, start_column=col, end_row=1, end_column=col + 1)
         sheet.cell(1, col).data_type = 's'
@@ -154,6 +175,7 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
         values.extend([None]*(2*(layer_count-len(layers))))
         first_ore = (None, None)
         first_ore_draft = False
+        selected = selected_main_interval(r, include_unconfirmed_ore, require_ore_percent)
         intervals = r.get('ore_intervals') or []
         if not intervals:
             review.append([excel_number, 'Оруденение', None, 'Не извлечено: пустые ячейки не означают отсутствие'])
@@ -191,8 +213,7 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
                               round(mouth-bottom, 3) if mouth is not None else None,
                               percent, 'Проверить' if disputed else 'Подтверждён во входном JSON',
                               json.dumps(interval, ensure_ascii=False)])
-            if (category == 'gte_0_01' and not conflicting and first_ore[0] is None
-                    and (not disputed or include_unconfirmed_ore)):
+            if interval is selected:
                 first_ore = (top, bottom)
                 first_ore_draft = disputed
                 if disputed:
@@ -205,9 +226,8 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
         values.extend(first_ore)
         for label, count in legend_counts.items():
             matching = [interval for interval in intervals
-                        if isinstance(interval.get('legend_label'), str)
-                        and interval['legend_label'].strip() == label
-                        and legend_interval_valid(interval, r)]
+                        if interval_legend_label(interval, mark_unknown) == label
+                        and interval is not selected and legend_interval_valid(interval, r)]
             for interval in matching:
                 for field in ('top_depth_m', 'bottom_depth_m'):
                     value = interval.get(field)
@@ -216,11 +236,24 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
         crop_index = r.get('crop_index')
         # A geometric false positive must not become an unnamed well in Sheet1.
         if crop_index is None or excel_number is not None:
+            if mark_unknown:
+                marker = 'Необходима ручная проверка'
+                for col in (0, 1, 2):
+                    if values[col] is None:
+                        values[col] = marker
+                for index in range(len(layers)):
+                    for col in (3 + 2 * index, 4 + 2 * index):
+                        if values[col] is None:
+                            values[col] = marker
             sheet.append(values)
-            if first_ore_draft:
+            if selected is not None:
+                explanation = ('Предварительное значение модели. Проверьте разрез и книгу проверки.'
+                               if first_ore_draft else 'Проверьте источник интервала в книге проверки.')
+                label = selected.get('legend_label')
+                if isinstance(label, str) and label.strip():
+                    explanation += ' Обозначение по легенде: ' + label.strip()
                 for column in (ore_column, ore_column + 1):
-                    sheet.cell(sheet.max_row, column).comment = Comment(
-                        'Предварительное значение модели. Проверьте разрез и книгу проверки.', 'GeoSurf')
+                    sheet.cell(sheet.max_row, column).comment = Comment(explanation, 'GeoSurf')
             for col in range(ore_column + 2, len(headers) + 1):
                 if sheet.cell(sheet.max_row, col).value is not None:
                     sheet.cell(sheet.max_row, col).comment = Comment(
@@ -229,6 +262,15 @@ def export(rows, output, source, include_unconfirmed_ore=False, include_all_ore_
             f'Кандидат {crop_index:02d}' if crop_index is not None else None
         )
         review.append([review_id,'Статус','Требует ручной проверки',str(source)])
+        if mark_unknown:
+            for field, title in (('number', 'Номер скважины'), ('mouth_elevation_m', 'Отметка устья'),
+                                 ('groundwater_elevation_m', 'Отметка подземных вод')):
+                if r.get(field) is None or field in conflicts:
+                    review.append([review_id, title, None, 'Не определено: необходима ручная проверка'])
+            for i, layer in enumerate(layers, 1):
+                for field, title in (('bottom_elevation_m', 'отметка подошвы'), ('description', 'описание')):
+                    if layer.get(field) is None or layer.get('disputed'):
+                        review.append([review_id, f'Слой {i}: {title}', None, 'Не определено: необходима ручная проверка'])
         if r.get('notes'):
             review.append([review_id, 'Замечание модели', str(r['notes']), 'Проверить по разрезу'])
         if crop_index is not None:
