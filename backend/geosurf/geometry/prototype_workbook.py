@@ -8,6 +8,7 @@ from statistics import mean
 from tempfile import NamedTemporaryFile
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.cell import Cell
 from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, PatternFill
 
@@ -39,14 +40,20 @@ def _table(book, name, headers, widths):
     return sheet
 
 
-def _append(sheet, values):
-    sheet.append(values)
-    # Treat OCR strings as text, even if a misread identifier starts with '='.
-    for cell in sheet[sheet.max_row]:
-        if isinstance(cell.value, str):
+def _append(sheet, values, *, number_formats=None):
+    """Append typed cells in one pass, without scanning previously written rows."""
+    cells = []
+    for column, value in enumerate(values, 1):
+        cell = Cell(sheet, value=value)
+        if isinstance(value, str):
+            # A misread identifier starting with '=' must remain literal text.
             cell.data_type = "s"
-        elif isinstance(cell.value, float):
+        if number_formats and column in number_formats:
+            cell.number_format = number_formats[column]
+        elif isinstance(value, float):
             cell.number_format = "0.00"
+        cells.append(cell)
+    sheet.append(cells)
 
 
 def _save(book, path):
