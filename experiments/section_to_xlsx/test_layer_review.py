@@ -3,23 +3,13 @@ from polza_crops import normalize_layer_reviews
 
 
 class LayerReviewTests(unittest.TestCase):
-    def test_selected_identifier_uses_complete_legend_label(self):
-        catalogue = {'basalt': 'Базальты: 1-массивные; 2-пористые; 3-крупнопористые'}
-        rows = [{'layers': [{'description': 'Базальты', 'legend_id': 'basalt', 'needs_review': False}]}]
-        normalize_layer_reviews(rows, catalogue)
-        self.assertEqual(rows[0]['layers'][0]['description'], catalogue['basalt'])
-
-    def test_unknown_identifier_keeps_candidate_with_review(self):
-        rows = [{'layers': [{'description': 'Пески', 'legend_id': 'bad', 'needs_review': False}]}]
-        normalize_layer_reviews(rows, {'sand': 'Пески разнозернистые'})
-        self.assertEqual(rows[0]['layers'][0]['description'], 'Пески. Необходима ручная проверка')
-        self.assertIn('справочником', rows[0]['layers'][0]['notes'])
-
-    def test_selected_label_with_uncertain_boundary_does_not_change_rock_label(self):
-        rows = [{'layers': [{'description': 'Базальты', 'legend_id': 'basalt', 'needs_review': False,
+    def test_literal_model_label_with_uncertain_boundary_is_preserved(self):
+        label = 'Базальты: 1-массивные; 2-пористые; 3-крупнопористые'
+        rows = [{'layers': [{'description': label, 'needs_review': False,
                              'boundary_needs_review': True}]}]
-        normalize_layer_reviews(rows, {'basalt': 'Базальты: полное описание'})
-        self.assertEqual(rows[0]['layers'][0]['description'], 'Базальты: полное описание')
+        normalize_layer_reviews(rows)
+        self.assertEqual(rows[0]['layers'][0]['description'], label)
+        self.assertIn('границы', rows[0]['layers'][0]['notes'])
 
     def test_candidate_marked_for_review(self):
         rows = [{'layers': [{'description': 'Диориты', 'needs_review': True}]}]
