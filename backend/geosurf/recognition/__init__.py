@@ -9,11 +9,20 @@ from PIL import Image
 
 from ..config import load_settings
 from ..contracts import ClassObservation, RecognitionDraft, Roi
+from .catalog import (
+    STARTER_LITHOLOGY_SPECS,
+    STARTER_ORE_SPECS,
+    build_starter_catalog,
+    render_pattern_swatch,
+)
 from .legend import LegendCatalog, normalize_ore_grade
 from .metrics import (
+    CoverageReport,
     LithologyMetric,
     OcrMetric,
     OreMetric,
+    evaluate_class_coverage,
+    jury_class_rubric_points,
     score_lithology,
     score_lithology_sensitivity,
     score_ocr,
@@ -60,18 +69,25 @@ def recognize(
 
 
 __all__ = [
+    "CoverageReport",
     "Finding",
     "LegendCatalog",
     "LithologyMetric",
     "OcrError",
     "OcrMetric",
     "OreMetric",
+    "STARTER_LITHOLOGY_SPECS",
+    "STARTER_ORE_SPECS",
     "TextReading",
+    "build_starter_catalog",
     "crop_roi",
+    "evaluate_class_coverage",
+    "jury_class_rubric_points",
     "normalize_ore_grade",
     "normalize_text_for_role",
     "recognize",
     "recognize_text",
+    "render_pattern_swatch",
     "score_lithology",
     "score_lithology_sensitivity",
     "score_ocr",

@@ -7,6 +7,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from PIL import Image
+
+from ..contracts import RectPx, Roi
+from .legend import LegendCatalog
+
 _SPACE_BETWEEN_DIGITS_RE = re.compile(r"(?<=\d)\s+(?=\d)")
 
 
@@ -330,4 +335,71 @@ def score_ore_intervals(
         correct_grade_count=correct_grade_count,
         extra_count=extra_count,
         mean_endpoint_error_m=mean_err,
+    )
+
+
+def jury_class_rubric_points(confirmed_classes: int) -> int:
+    """Map confirmed lithology class count to the jury rubric scale (0..5) from REQUIREMENTS.md."""
+    if confirmed_classes < 10:
+        return 0
+    if confirmed_classes < 15:
+        return 1
+    if confirmed_classes < 20:
+        return 2
+    if confirmed_classes < 25:
+        return 3
+    if confirmed_classes < 30:
+        return 4
+    return 5
+
+
+@dataclass(frozen=True)
+class CoverageReport:
+    """Class coverage verification summary over a LegendCatalog."""
+
+    declared_classes: int
+    confirmed_classes: int
+    confirmed_ids: tuple[str, ...]
+    failed_ids: tuple[str, ...]
+    rubric_points: int
+
+
+def evaluate_class_coverage(
+    catalog: LegendCatalog,
+    positive_samples: Mapping[str, Image.Image],
+) -> CoverageReport:
+    """Verify every declared lithology class has a legend_ref and passes a positive recognition check."""
+    confirmed: list[str] = []
+    failed: list[str] = []
+    legend_refs = catalog.legend_refs
+
+    for class_id in catalog.lithology_class_ids:
+        expected_ref = legend_refs.get(class_id)
+        sample_img = positive_samples.get(class_id)
+        if not expected_ref or sample_img is None:
+            failed.append(class_id)
+            continue
+        w, h = sample_img.size
+        roi = Roi(
+            roi_id=f"cov_{class_id}",
+            profile_id="cov",
+            rect_px=RectPx(x=0, y=0, width=max(1, w), height=max(1, h)),
+            role="lithology_pattern",
+        )
+        obs = catalog.classify(sample_img, roi)
+        if (
+            obs.status == "recognized"
+            and obs.lithology_class_id == class_id
+            and obs.legend_ref == expected_ref
+        ):
+            confirmed.append(class_id)
+        else:
+            failed.append(class_id)
+
+    return CoverageReport(
+        declared_classes=len(catalog.lithology_class_ids),
+        confirmed_classes=len(confirmed),
+        confirmed_ids=tuple(confirmed),
+        failed_ids=tuple(failed),
+        rubric_points=jury_class_rubric_points(len(confirmed)),
     )
