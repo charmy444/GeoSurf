@@ -205,7 +205,7 @@ h1 {
 .file-summary {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(230px, 36%);
+  grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
   align-items: center;
   gap: 28px;
   padding: 28px 32px;
@@ -216,14 +216,14 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px 18px;
+  gap: 12px;
 }
 
 .file-badge {
   display: grid;
   place-items: center;
-  flex: 0 0 50px;
-  height: 56px;
+  flex: 0 0 42px;
+  height: 48px;
   border: 1px solid #d5d0cb;
   border-radius: 8px;
   color: #514b46;
@@ -232,14 +232,15 @@ h1 {
 }
 
 .file-details { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.file-name { margin: 0; font-size: 19px; font-weight: 500; overflow-wrap: anywhere; }
+.file-name { margin: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
 .file-meta { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.file-actions .button { padding: 10px 14px; font-size: 13px; }
 .file-actions .error { flex-basis: 100%; color: #8a3026; margin: 0; }
 .file-actions .error:empty { display: none; }
 
 .section-preview {
   position: relative;
-  height: 160px;
+  height: clamp(250px, 26vw, 380px);
   min-width: 0;
   margin: 0;
   padding: 11px 14px;
@@ -328,6 +329,7 @@ h1 {
 
 @media (max-width: 700px) {
   .file-summary { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .section-preview { height: clamp(200px, 52vw, 320px); }
 }
 
 @media (max-width: 500px) {
