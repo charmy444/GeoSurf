@@ -83,9 +83,11 @@ def ocr(image_path, psm=11):
     result=subprocess.run(command,check=True,capture_output=True,text=True)
     return list(csv.DictReader(io.StringIO(result.stdout),delimiter='\t'))
 
-OUTPUT_HEADERS = (["Номер скважины", "Абсолютная отметка устья", "Абсолютная отметка уровня подземных вод"]
-                  + [name for n in range(1,19) for name in (f"Абсолютная отметка подошвы слоя {n}", f"Описание слоя {n}")]
-                  + ["Урановые оруднения с бортовым содержанием 0.01% и более", None])
+def output_headers(layer_count):
+    return (["Номер скважины", "Абсолютная отметка устья", "Абсолютная отметка уровня подземных вод"]
+            + [name for n in range(1, layer_count + 1)
+               for name in (f"Абсолютная отметка подошвы слоя {n}", f"Описание слоя {n}")]
+            + ["Урановые оруднения с бортовым содержанием 0.01% и более", None])
 
 def audit_path(output):
     return output.with_name(output.stem + '_проверка.xlsx')
@@ -95,8 +97,11 @@ def export(rows, output, source):
     if output.exists() or audit_output.exists():
         raise FileExistsError('Выходной файл или файл проверки уже существует')
     book=Workbook(); sheet=book.active; sheet.title='Sheet1'
-    sheet.append(OUTPUT_HEADERS)
-    sheet.merge_cells('AN1:AO1')
+    layer_count = max((len(row.get('layers') or []) for row in rows), default=0)
+    headers = output_headers(layer_count)
+    sheet.append(headers)
+    ore_column = 4 + 2 * layer_count
+    sheet.merge_cells(start_row=1, start_column=ore_column, end_row=1, end_column=ore_column+1)
     audit=Workbook(); review=audit.active; review.title='Проверка'
     review.append(['Скважина','Поле','Вариант / описание','Источник или причина'])
     ore_sheet = audit.create_sheet('Оруденение')
@@ -111,27 +116,31 @@ def export(rows, output, source):
         values=[None if 'number' in conflicts else excel_number,
                 None if 'mouth_elevation_m' in conflicts else r.get('mouth_elevation_m'),
                 None if r.get('approximate_ocr_label') or any(f in conflicts for f in ('number','mouth_elevation_m','groundwater_depth_m')) else r.get('groundwater_elevation_m')]
-        layers=r.get('layers', [])
-        if len(layers)>18: raise ValueError('Более 18 слоёв: требуется расширить формат экспорта')
+        layers=r.get('layers') or []
         for layer in layers:
             if layer.get('disputed'):
                 values.extend([None,None])
             else:
                 values.extend([layer.get('bottom_elevation_m'),layer.get('description')])
-        values.extend([None]*(36-2*len(layers)))
+        values.extend([None]*(2*(layer_count-len(layers))))
         first_ore = (None, None)
-        intervals = r.get('ore_intervals', [])
+        intervals = r.get('ore_intervals') or []
         if not intervals:
             review.append([excel_number, 'Оруденение', None, 'Не извлечено: пустые ячейки не означают отсутствие'])
+        eligible_intervals = []
         for interval in intervals:
-            top = interval['top_depth_m']
-            bottom = interval['bottom_depth_m']
-            category = interval['category']
-            if category not in ('below_0_01', 'gte_0_01'):
-                raise ValueError(f'Неизвестная категория оруденения для скважины {number}')
-            if any(type(value) not in (int, float) or not math.isfinite(value) for value in (top, bottom)) or not 0 <= top < bottom:
-                raise ValueError(f'Некорректные границы оруденения для скважины {number}')
-        for interval in sorted(intervals, key=lambda item: item['top_depth_m']):
+            top = interval.get('top_depth_m')
+            bottom = interval.get('bottom_depth_m')
+            category = interval.get('category')
+            valid = (category in ('below_0_01', 'gte_0_01')
+                     and all(type(value) in (int, float) and math.isfinite(value) for value in (top, bottom))
+                     and 0 <= top < bottom)
+            if valid:
+                eligible_intervals.append(interval)
+            else:
+                review.append([excel_number, 'Оруденение', json.dumps(interval, ensure_ascii=False),
+                               'Неизвестная категория или границы: проверить'])
+        for interval in sorted(eligible_intervals, key=lambda item: item['top_depth_m']):
             top = interval['top_depth_m']
             bottom = interval['bottom_depth_m']
             category = interval['category']
@@ -190,13 +199,14 @@ def export(rows, output, source):
         if not layers:
             review.append([excel_number,'Слои',None,'Пока не извлечены: пустые ячейки не означают отсутствие слоёв'])
         if r.get('ocr'): review.append([excel_number,'OCR',r['ocr'],'Распознавание фрагмента'])
-    for ws in (sheet,review,ore_sheet):
+    for ws in (review,ore_sheet):
         ws.freeze_panes='B2'; ws.auto_filter.ref=ws.dimensions
         for cell in ws[1]: cell.font=Font(bold=True,color='FFFFFF'); cell.fill=PatternFill('solid',fgColor='25475F')
+    for ws in (sheet,review,ore_sheet):
         for row in ws.iter_rows(min_row=2):
             for cell in row:
                 if isinstance(cell.value,str): cell.data_type='s'
-    for col in range(1,len(OUTPUT_HEADERS)+1): sheet.column_dimensions[get_column_letter(col)].width=31 if col<=3 or col%2==0 else 45
+    for col in range(1,len(headers)+1): sheet.column_dimensions[get_column_letter(col)].width=31 if col<=3 or col%2==0 else 45
     for col,width in enumerate([20,28,58,68],1): review.column_dimensions[get_column_letter(col)].width=width
     for col,width in enumerate([20,18,23,24,23,24,18,24,68],1): ore_sheet.column_dimensions[get_column_letter(col)].width=width
     book.save(output); audit.save(audit_output)

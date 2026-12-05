@@ -28,6 +28,31 @@ class PipelineTests(unittest.TestCase):
 
 
 class ExportFormatTests(unittest.TestCase):
+    def test_columns_and_rows_follow_actual_layer_counts(self):
+        import tempfile
+        from pathlib import Path
+        from openpyxl import load_workbook
+        from spike import export
+        rows = [
+            {'number': '1', 'layers': [{'bottom_elevation_m': 99-i, 'description': 'Порода'} for i in range(20)],
+             'ore_intervals': [{'category': 'gte_0_01', 'top_depth_m': 4, 'bottom_depth_m': 6, 'confirmed': True}]},
+            {'number': '2', 'layers': [{'bottom_elevation_m': 92, 'description': 'Глина'}],
+             'ore_intervals': [{'category': None, 'top_depth_m': None, 'bottom_depth_m': 6}]},
+            {'number': '3', 'layers': None},
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'result.xlsx'
+            export(rows, path, Path('section.jpg'))
+            sheet = load_workbook(path).active
+            self.assertEqual((sheet.max_row, sheet.max_column), (4, 45))
+            self.assertEqual(sheet.cell(1, 42).value, 'Абсолютная отметка подошвы слоя 20')
+            self.assertEqual(sheet.cell(1, 43).value, 'Описание слоя 20')
+            self.assertEqual((sheet['AR2'].value, sheet['AS2'].value), (4, 6))
+            self.assertIsNone(sheet['AR3'].value)
+            review = load_workbook(path.with_name('result_проверка.xlsx')).active
+            self.assertTrue(any(row[1] == 'Оруденение' and row[3] == 'Неизвестная категория или границы: проверить'
+                                for row in review.iter_rows(values_only=True)))
+
     def test_ore_depth_pair_matches_template_and_keeps_both_categories(self):
         import tempfile
         from pathlib import Path
@@ -44,8 +69,8 @@ class ExportFormatTests(unittest.TestCase):
             output = Path(directory) / 'result.xlsx'
             export([row], output, Path('section.jpg'))
             sheet = load_workbook(output, data_only=True).active
-            self.assertIn('AN1:AO1', sheet.merged_cells)
-            self.assertEqual((sheet['AN2'].value, sheet['AO2'].value), (14, 16))
+            self.assertIn('D1:E1', sheet.merged_cells)
+            self.assertEqual((sheet['D2'].value, sheet['E2'].value), (14, 16))
             audit = load_workbook(output.with_name('result_проверка.xlsx'), data_only=True)
             self.assertEqual(list(audit['Оруденение'].values)[1][1:5], ('below_0_01', 4, 5, 96))
             self.assertEqual(len(list(audit['Оруденение'].values)), 5)
@@ -54,7 +79,7 @@ class ExportFormatTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
         from openpyxl import load_workbook
-        from spike import export, OUTPUT_HEADERS
+        from spike import export, output_headers
         row={'number':'12','mouth_elevation_m':100.0,'groundwater_elevation_m':90.0,
              'groundwater_depth_m':10.0,'total_depth_m':40.0,'conflicts':[],'ocr':'', 'local':None,
              'layers':[{'bottom_elevation_m':82.5,'description':'Пески'}, {'bottom_elevation_m':None,'description':None}]}
@@ -64,7 +89,7 @@ class ExportFormatTests(unittest.TestCase):
             book=load_workbook(out,data_only=True)
             self.assertEqual(book.sheetnames,['Sheet1'])
             cells=list(book.active.values)
-            self.assertEqual(list(cells[0]), OUTPUT_HEADERS)
+            self.assertEqual(list(cells[0]), output_headers(2))
             self.assertEqual(cells[1][:7],(12,100,90,82.5,'Пески',None,None))
             self.assertTrue((Path(d)/'result_проверка.xlsx').exists())
 
