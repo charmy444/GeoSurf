@@ -30,6 +30,14 @@ let currentUrl;
 let latestSelection = 0;
 let dragDepth = 0;
 let unsavedHistory;
+let historyRenderVersion = 0;
+let historyImageUrls = [];
+
+function clearHistoryImages() {
+  historyRenderVersion++;
+  historyImageUrls.forEach(url => URL.revokeObjectURL(url));
+  historyImageUrls = [];
+}
 
 function readHistory() {
   if (unsavedHistory) return unsavedHistory;
@@ -96,28 +104,40 @@ async function recordFile(file) {
 }
 
 function renderHistory() {
+  clearHistoryImages();
+  const renderVersion = historyRenderVersion;
   const records = readHistory();
   historyEmpty.hidden = records.length > 0;
   historyList.hidden = records.length === 0;
   historyList.replaceChildren(...records.map(record => {
     const item = document.createElement('li');
-    const details = document.createElement('div');
-    const actions = document.createElement('div');
+    const details = document.createElement('span');
+    const preview = document.createElement('span');
     const name = document.createElement('strong');
     const time = document.createElement('time');
     details.className = 'history-details';
-    actions.className = 'history-actions';
+    preview.className = 'history-preview';
+    preview.textContent = 'Разрез';
     const date = new Date(record.date);
     name.textContent = record.name;
     time.dateTime = date.toISOString();
     time.textContent = dateFormat.format(date);
     details.append(name, time);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'history-open';
+    open.setAttribute('aria-label', `Открыть проект: ${record.name}`);
+    open.append(preview, details);
     if (record.id) {
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.className = 'button secondary';
-      open.textContent = 'Открыть данные';
-      open.setAttribute('aria-label', `Открыть данные: ${record.name}`);
+      void fileStore('readonly', store => store.get(record.id)).then(file => {
+        if (!file || renderVersion !== historyRenderVersion) return;
+        const url = URL.createObjectURL(file);
+        historyImageUrls.push(url);
+        const image = document.createElement('img');
+        image.src = url;
+        image.alt = '';
+        preview.replaceChildren(image);
+      }).catch(() => {});
       open.addEventListener('click', async () => {
         historyError.textContent = '';
         const selection = ++latestSelection;
@@ -130,8 +150,8 @@ function renderHistory() {
           if (selection === latestSelection) historyError.textContent = 'Не удалось открыть файл из истории. Загрузите его заново.';
         }
       });
-      actions.append(open);
     } else {
+      open.disabled = true;
       const note = document.createElement('span');
       note.className = 'history-note';
       note.textContent = 'Файл не сохранён. Загрузите его заново.';
@@ -159,13 +179,13 @@ function renderHistory() {
       renderHistory();
       document.querySelector('#history-title').focus({ preventScroll: true });
     });
-    actions.append(remove);
-    item.append(details, actions);
+    item.append(open, remove);
     return item;
   }));
 }
 
 function showScreen(screen, moveFocus = true) {
+  if (screen !== 'history') clearHistoryImages();
   uploadScreen.hidden = screen !== 'upload';
   resultScreen.hidden = screen !== 'file';
   historyScreen.hidden = screen !== 'history';
@@ -356,6 +376,7 @@ async function showFile(file, addToHistory = true) {
     previewImage.src = url;
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = url;
+    resultScreen.classList.toggle('from-history', !addToHistory);
 
     const fileFormat = isPng ? 'PNG' : 'JPEG';
     document.querySelector('#file-format').textContent = fileFormat;
