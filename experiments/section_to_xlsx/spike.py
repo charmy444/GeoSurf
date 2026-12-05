@@ -150,8 +150,21 @@ def export(rows, output, source):
             if category == 'gte_0_01' and not disputed and first_ore[0] is None:
                 first_ore = (top, bottom)
         values.extend(first_ore)
-        sheet.append(values)
-        review.append([excel_number,'Статус','Требует ручной проверки',str(source)])
+        crop_index = r.get('crop_index')
+        # A geometric false positive must not become an unnamed well in Sheet1.
+        if crop_index is None or excel_number is not None:
+            sheet.append(values)
+        review_id = excel_number if excel_number is not None else (
+            f'Кандидат {crop_index:02d}' if crop_index is not None else None
+        )
+        review.append([review_id,'Статус','Требует ручной проверки',str(source)])
+        if crop_index is not None:
+            review.append([review_id,'Фрагмент',f'candidate-{crop_index:02d}/context.png','См. папку фрагментов'])
+        for field, reading in r.get('field_evidence', {}).items():
+            description = f"OCR: {reading['ocr']} / Qwen: {reading['vision']}"
+            review.append([review_id, field, description, reading['status']])
+        if r.get('recognition_error'):
+            review.append([review_id, 'Qwen', r['recognition_error'], 'Ошибка локального чтения'])
         if r.get('approximate_ocr_label'):
             review.append([excel_number,'Подпись OCR',r['approximate_ocr_label'],'Приблизительное совпадение номера: проверьте фрагмент'])
             review.append([excel_number,'Возможная отметка воды',r.get('groundwater_elevation_m'),'Не подтверждена: приблизительная привязка фрагмента'])
@@ -170,7 +183,7 @@ def export(rows, output, source):
         for candidate in r.get('geometry_candidates', []):
             note='Только кандидат, не подтверждённая граница; пиксель y='+str(candidate['y_pixel'])
             if candidate['horizon_like']: note+='; похож на горизонт'
-            review.append([excel_number,'Кандидат границы',candidate['elevation_m'],note])
+            review.append([review_id,'Кандидат границы',candidate['elevation_m'],note])
         for i,layer in enumerate(layers,1):
             if layer.get('disputed'):
                 review.append([excel_number,f'Слой {i}',str(layer.get('bottom_elevation_m'))+'; '+str(layer.get('description')),'Спорный вариант'])

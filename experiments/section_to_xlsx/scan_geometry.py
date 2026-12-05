@@ -1,16 +1,26 @@
 """Scan a raster without an OCR engine or a model and save review evidence."""
 import argparse
 from dataclasses import asdict
+import hashlib
 import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from geometry import layer_boundary_candidates, well_axis_candidates
+from axis_detection import detect_axes
+from geometry import layer_boundary_candidates
+
+
+def image_digest(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def scan(image, calibrations):
-    axes = well_axis_candidates(image)
+    axes = detect_axes(image)
     wells = {}
     for number, calibration in calibrations.items():
         wells[number] = {
@@ -24,7 +34,9 @@ def scan(image, calibrations):
         }
     return {
         "image_size_px": list(image.size),
-        "axis_candidates": [asdict(axis) for axis in axes],
+        "axis_candidates": [asdict(axis) for axis in axes.candidates],
+        "axes_for_review": [asdict(axis) for axis in axes.review],
+        "profile_bands": axes.profile_bands,
         "wells_with_manual_calibration": wells,
     }
 
@@ -55,6 +67,7 @@ def main():
     calibrations = json.loads(args.calibration.read_text()) if args.calibration else {}
     with Image.open(args.image) as image:
         result = scan(image, calibrations)
+        result['source_sha256'] = image_digest(args.image)
         args.output.mkdir(parents=True)
         (args.output / "geometry.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
         save_overlay(image, result, args.output / "axes.png")
