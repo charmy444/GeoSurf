@@ -169,20 +169,20 @@
     }
 
     const face = context.createLinearGradient(650, 400, 1500, 865);
-    face.addColorStop(0, '#e1f665');
-    face.addColorStop(.63, '#c8ed59');
-    face.addColorStop(1, '#a5dc56');
+    face.addColorStop(0, '#a6dfff');
+    face.addColorStop(.63, '#68c2fb');
+    face.addColorStop(1, '#479fe8');
 
     fillWave(0, face);
-    fillWave(50, '#a4d75c');
-    fillWave(99, '#79b36a');
-    fillWave(161, '#528d62');
-    fillWave(223, '#285940');
-    fillWave(294, '#173f30');
+    fillWave(50, '#509fe0');
+    fillWave(99, '#3a81ca');
+    fillWave(161, '#2b66ad');
+    fillWave(223, '#1d4e88');
+    fillWave(294, '#14365e');
 
     for (const offset of [15, 29, 66, 83, 118, 135, 181, 200, 247, 273, 320, 348]) {
       waveLine(offset);
-      context.strokeStyle = '#123d2527';
+      context.strokeStyle = '#122e5929';
       context.lineWidth = 1.4;
       context.stroke();
     }
