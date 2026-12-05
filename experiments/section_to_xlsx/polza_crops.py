@@ -2,6 +2,7 @@
 """Experimental: send a section, a selected legend, and axis candidate crops."""
 import argparse
 from dataclasses import asdict
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -16,18 +17,39 @@ from polza_legend import PROMPT, image_part, load_key, prepare_rows
 from spike import export
 
 
-def normalize_layer_reviews(rows):
+def load_legend_catalog(legend):
+    """Use a transcribed catalogue only with the exact source image it describes."""
+    digest = hashlib.sha256(legend.read_bytes()).hexdigest()
+    directory = Path(__file__).parent / 'legend_catalogs'
+    for path in directory.glob('*.json'):
+        catalogue = json.loads(path.read_text(encoding='utf-8'))
+        if catalogue.get('source_sha256') == digest:
+            return catalogue['labels']
+    return None
+
+
+def normalize_layer_reviews(rows, catalogue=None):
     """Keep a model's candidate visible, without treating it as confirmed."""
     suffix = 'Необходима ручная проверка'
     for well in rows:
         for layer in well.get('layers', []):
             name = layer.get('description')
+            unknown_label = False
+            if catalogue is not None:
+                legend_id = layer.get('legend_id')
+                if isinstance(legend_id, str) and legend_id in catalogue:
+                    name = catalogue[legend_id]
+                else:
+                    unknown_label = True
+                    layer['notes'] = str(layer.get('notes') or '') + ' Обозначение не сопоставлено со справочником легенды.'
             if not isinstance(name, str) or not name.strip():
                 name = 'Порода не определена'
                 review = True
             else:
                 name = name.strip()
-                review = layer.get('needs_review') is not False or bool(layer.get('disputed'))
+                review = layer.get('needs_review') is not False or bool(layer.get('disputed')) or unknown_label
+            if layer.get('boundary_needs_review') is True:
+                layer['notes'] = str(layer.get('notes') or '') + ' Положение или тип границы слоя требует проверки.'
             if review and suffix.lower() not in name.lower():
                 name = name.rstrip('. ') + '. ' + suffix
             layer['description'] = name
@@ -94,6 +116,11 @@ def main():
         if not legend.is_file():
             raise SystemExit(f'Найдена ссылка на приложение {number}, но файла {legend} нет. Запрос не отправлен.')
         print(f'OCR: приложение {number}; выбрана легенда {legend}. Сверьте номер и комплект.', flush=True)
+    catalogue = load_legend_catalog(legend)
+    if catalogue:
+        print(f'Найден справочник подписей легенды: {len(catalogue)} обозначений.', flush=True)
+    else:
+        print('Для этой версии легенды нет проверенного справочника: точность формулировок не гарантирована.', flush=True)
     axes = detect_axes(image)
     all_axes = list(axes.candidates) + list(axes.review)
     all_axes.sort(key=lambda a: (a.y_start//max(1,image.height//4), a.x_start))
@@ -120,11 +147,16 @@ def main():
         print(f'Подготовка без запроса закончена: {args.output_dir}')
         return
     prompt = PROMPT + '''\nИзображения идут так: сначала полный разрез, затем предоставленная легенда, далее нумерованные фрагменты кандидатов. Фрагменты могут повторяться, содержать не скважину или не охватить все скважины. Независимо проверь полный разрез, в том числе отдельно расположенные части; объедини результат без дубликатов, не ограничивайся кандидатами. Обрабатывай все скважины. Учитывай только реальные контакты пород: пересечение ствола с каротажной кривой, цветом, условным знаком, горизонтальной отметкой или контуром оруденения не является сменой слоя. На каждой скважине посчитай именно слои от устья до забоя. Если сомневаешься в числе слоёв или породе, сохрани варианты в notes и не придумывай. Легенда выбрана извне и может быть неверной; проверь соответствие. Укажи в notes пропуски и сомнения. Не применяй горизонтальный масштаб к вертикали.''' 
-    prompt = prompt.replace('description (строка из легенды или null)', 'description (наиболее вероятное название породы или null)')
-    prompt += '''\nПравила для каждого слоя, имеющие приоритет над противоречащими указаниями выше: если порода спорна или точного знака в легенде нет, выбери наиболее обоснованное предполагаемое название в description, установи needs_review=true и объясни сомнение и альтернативы в notes. Не выдавай догадку за подтверждённую. Если даже предположить по видимым признакам невозможно, верни description=null и needs_review=true. Для уверенного названия верни needs_review=false. Это поле обязательно для каждого слоя.
+    prompt += '''\nПравила для каждого слоя, имеющие приоритет над противоречащими указаниями выше: description — точная полная подпись знака породы из приложенной легенды, со всеми подпунктами, если они относятся к одному знаку; не сокращай и не перефразируй. needs_review отражает только сомнение в выборе породы, а не приблизительность отметки или предполагаемый контакт. Если порода уверенно определяется, верни needs_review=false. Если есть несколько реально возможных пород или знак не найден, выбери наиболее обоснованный вариант, установи needs_review=true и объясни альтернативы в notes. Если даже предположить породу невозможно, верни description=null и needs_review=true. Поле needs_review обязательно для каждого слоя. Для сомнений в положении или типе границы отдельно укажи boundary_needs_review=true и поясни в notes; сама приблизительность измерений не делает название породы спорным.
 Легенда различает сплошной установленный и пунктирный предполагаемый контакт пород. Учитывай оба как границы и перечисляй слои по обе стороны, когда линия является контактом пород и пересекает ствол; в notes укажи предполагаемый характер такого контакта. Не путай его с пунктирным разломом, отметкой горизонта, линией воды, каротажа или рудного контура. Если положение контакта определить нельзя, не выдумывай отметку. Различай близкие знаки, включая граниты с крестами и кору выветривания со знаком волны между крестами.'''
     prompt += '''\nНа листе могут быть несколько профилей, разрывы и близкие скважины. Для каждого профиля сохрани название в notes скважины. Наклонные линии разломов, рамки и каротажные кривые не являются скважинами. Синяя линия может обозначать не воду, а мерзлоту: уточняй по легенде.
 Для каждой скважины верни в ore_intervals ВСЕ отдельные подписанные или видимые интервалы, а не только первый. Подпись из пяти чисел связывай со скважиной: первые два числа — глубины кровли и подошвы от устья, четвёртое — содержание урана в процентах. Не объединяй непересекающиеся интервалы. Цвет контура, порог контура по легенде и содержание подписанного интервала — разные признаки: красный цвет не доказывает содержание >=0.01%, например в легенде может быть порог 0.005%. category = gte_0_01 только если содержание >=0.01% непосредственно указано для этого интервала или легенда и контур позволяют уверенно это установить; below_0_01 только если подтверждено содержание ниже 0.01%, иначе null. Укажи в notes цвет, источник и расхождения. Если граница или категория неясна, сохрани известные данные и null для неизвестного, не подставляй ноль. Не считай зелёную кривую каротажа рудным контуром.'''
+    if catalogue:
+        prompt += ('\nДля каждого слоя обязательно верни legend_id как один из ID справочника ниже. '
+                   'Выбирай ID по знаку в приложенной легенде, а не по сходству названия. '
+                   'Не разделяй объединённую подпись на подтипы: Python запишет её полностью. '
+                   'Если знак не найден, верни legend_id=null, предполагаемое description и needs_review=true.\n'
+                   + json.dumps(catalogue, ensure_ascii=False))
     content = [{'type':'text','text':prompt}, {'type':'text','text':'Полный разрез'}, image_part(args.image),
                {'type':'text','text':'Легенда, кандидат'}, image_part(legend)]
     for index,path in enumerate(crop_paths,1):
@@ -149,7 +181,7 @@ def main():
         raise SystemExit('Ответ неполный, Excel не создан. Ответ сохранён в result.json.')
     try:
         rows=prepare_rows(json.loads(result_text))
-        normalize_layer_reviews(rows)
+        normalize_layer_reviews(rows, catalogue)
         (args.output_dir/'recognized.json').write_text(json.dumps({'rows':rows},ensure_ascii=False,indent=2),encoding='utf-8')
         export(rows,args.output_dir/'result.xlsx',args.image,include_unconfirmed_ore=True,
                include_all_ore_sheet=True,require_ore_percent=True)
