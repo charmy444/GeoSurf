@@ -14,6 +14,7 @@ const previewImage = document.querySelector('#preview-image');
 const uploadError = document.querySelector('#file-error');
 const replaceError = document.querySelector('#replace-error');
 const status = document.querySelector('#file-status');
+const exampleDownload = document.querySelector('.example-download');
 const formats = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const historyKey = 'geosurf-file-history';
@@ -231,6 +232,13 @@ function renderExample() {
 }
 
 renderExample();
+exampleDownload.addEventListener('click', () => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  exampleDownload.classList.remove('is-downloading');
+  void exampleDownload.offsetWidth;
+  exampleDownload.classList.add('is-downloading');
+});
+exampleDownload.addEventListener('animationend', () => exampleDownload.classList.remove('is-downloading'));
 window.addEventListener('popstate', () => showLocation());
 showLocation(false);
 

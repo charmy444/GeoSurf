@@ -358,6 +358,13 @@ h1 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .example-download.is-downloading { animation: download-press .4s ease-out; }
+  @keyframes download-press {
+    0% { transform: scale(1); }
+    35% { transform: scale(.95); }
+    70% { transform: scale(1.025); }
+    100% { transform: scale(1); }
+  }
   [data-enter] { animation: enter .24s ease-out both; }
   @keyframes enter {
     from { opacity: 0; transform: translateY(4px); }
