@@ -57,7 +57,7 @@
           <div class="wrap">
             <div class="page-head">
               <h1 id="page-title" tabindex="-1">Загрузите разрез<span class="accent" aria-hidden="true">.</span></h1>
-              <p>Откройте изображение геологического разреза.</p>
+              <p>Загрузите изображение, чтобы получить таблицу разреза в формате .xlsx.</p>
             </div>
 
             <div class="upload-card">
@@ -102,7 +102,8 @@
                   <p id="file-name" class="file-name"></p>
                   <p id="file-size" class="file-meta"></p>
                 </div>
-                <button id="replace" class="button secondary" type="button">Загрузить другой файл</button>
+                <button id="replace" class="button secondary" type="button" aria-describedby="replace-note">Загрузить другой файл</button>
+                <p id="replace-note" class="file-meta">Новая загрузка запускает обработку файла.</p>
                 <p id="replace-error" class="error" role="alert"></p>
               </div>
             </div>
@@ -113,9 +114,15 @@
                 <img id="result-model-preview" src="./assets/geosurf-3d.jpg" alt="Пример 3D-модели геологического разреза">
               </figure>
               <form class="model-form" id="model-form">
-                <label for="model-workbook">Таблица слоёв XLSX <span>необязательно</span></label>
-                <input id="model-workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-                <button class="button" type="submit" id="open-model">Показать 3D-модель</button>
+                <p class="processing-note" id="table-status" role="status"></p>
+                <button class="button" type="submit" id="open-model" disabled>Показать 3D-модель</button>
+                <details class="recognition-options">
+                  <summary>Легенда и повтор распознавания</summary>
+                  <p>Если легенда не определилась автоматически, приложите её изображение и повторите обработку.</p>
+                  <label for="model-legend">Легенда JPG или PNG <span>Загрузите файл или используйте каталог сервера</span></label>
+                  <input id="model-legend" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                  <button class="button secondary" type="button" id="recognize-model">Повторить обработку</button>
+                </details>
                 <p class="error" id="model-error" role="alert"></p>
               </form>
             </section>
@@ -126,6 +133,8 @@
                 <div class="table-actions">
                   <button class="button secondary table-expand" type="button" disabled>Развернуть таблицу</button>
                   <a class="button secondary" id="result-xlsx" aria-disabled="true" download>Скачать XLSX</a>
+                  <a class="button secondary" id="review-xlsx" download hidden>Книга проверки XLSX</a>
+                  <button class="button secondary" id="open-review" type="button" hidden>Замечания</button>
                 </div>
               </div>
               <div class="table-wrap table-preview" role="region" aria-labelledby="table-title" tabindex="0">
@@ -143,7 +152,6 @@
                   </tbody>
                 </table>
               </div>
-              <p class="processing-note" id="table-status" role="status"></p>
             </section>
 
           </div>
@@ -226,6 +234,13 @@
       <form method="dialog"><button class="button secondary" type="submit" aria-label="Закрыть таблицу">Закрыть</button></form>
     </div>
     <div class="table-wrap table-dialog-view" tabindex="0" role="region" aria-labelledby="full-table-title"></div>
+  </dialog>
+  <dialog class="project-dialog" id="project-review" aria-labelledby="review-title">
+    <div class="panel-heading dialog-heading">
+      <h2 id="review-title">Замечания к распознаванию</h2>
+      <form method="dialog"><button class="button secondary" type="submit">Закрыть</button></form>
+    </div>
+    <div class="review-report" tabindex="0" role="region" aria-labelledby="review-title"></div>
   </dialog>
 </body>
 </html>

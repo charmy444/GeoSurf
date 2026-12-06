@@ -146,7 +146,8 @@ class Jobs:
     def stage(self, job_id: UUID, name: str, percent: int):
         self.update(job_id, status="running", progress={"stage": name, "percent": percent})
 
-    def create(self, image: Image.Image, name: str, workbook: bytes | None, *, original: bytes | None = None) -> dict:
+    def create(self, image: Image.Image, name: str, workbook: bytes | None, *, original: bytes | None = None,
+               recognition: str = "local", legend: Image.Image | None = None) -> dict:
         with self.lock:
             if len(self.pending) >= self.max_queue:
                 raise JobError(429, "queue_full", "Очередь заполнена. Повторите загрузку позже.")
@@ -159,10 +160,12 @@ class Jobs:
                 (directory / source_name).write_bytes(original)
             if workbook is not None:
                 (directory / "workbook.xlsx").write_bytes(workbook)
+            if legend is not None:
+                legend.save(directory / "legend.png", format="PNG")
             metadata = {
                 "job_id": str(identifier), "status": "queued", "progress": {"stage": "queued", "percent": 0},
-                "attempt": 1, "revision": None, "legend_uploaded": False, "error": None,
-                "name": name,
+                "attempt": 1, "revision": None, "legend_uploaded": legend is not None, "error": None,
+                "name": name, "recognition": recognition,
             }
             write_json(directory / "job.json", metadata)
             self.enqueue(identifier)
@@ -193,21 +196,37 @@ class Jobs:
             card = self.card(job_id)
             self.stage(job_id, "geometry", 15)
             with Image.open(directory / "scan.png") as original:
-                source_image = original.convert("RGB")
-            reference = None
-            workbook_path = directory / "workbook.xlsx"
-            if workbook_path.exists():
-                try:
-                    reference = read_workbook(workbook_path.read_bytes())
-                except (ValueError, KeyError) as error:
-                    raise JobError(422, "invalid_workbook", str(error) or "Не удалось прочитать XLSX.") from error
-            self.stage(job_id, "recognition", 50)
-            measurements = inspect_image(source_image, expected_count=len(reference) if reference else None)
+                size = original.size
+            recognition = card.get("recognition", "local")
+            review = None
+            if recognition == "polza":
+                from .polza import RecognitionError, recognize
 
-            self.stage(job_id, "resolve", 88)
-            draft = build_section(card["name"], *source_image.size, measurements, reference)
-            checks = check_result(draft, measurements.get("warnings", ()), measurements.get("alignment_warnings", ()))
-            result = {"job_id": str(job_id), "revision": 0, "raw": draft, "draft": draft, **checks}
+                self.stage(job_id, "polza_preparation", 20)
+                try:
+                    draft, review = recognize(directory, card, size, lambda: self.stage(job_id, "polza_request", 55))
+                except RecognitionError as error:
+                    raise JobError(422, error.code, str(error)) from error
+                self.stage(job_id, "resolve", 88)
+                checks = check_result(draft, ["Предварительные данные. Сверьте значения с исходным разрезом и легендой."])
+                checks["complete"] = False
+            else:
+                reference = None
+                workbook_path = directory / "workbook.xlsx"
+                if workbook_path.exists():
+                    try:
+                        reference = read_workbook(workbook_path.read_bytes())
+                    except (ValueError, KeyError) as error:
+                        raise JobError(422, "invalid_workbook", str(error) or "Не удалось прочитать XLSX.") from error
+                self.stage(job_id, "recognition", 50)
+                with Image.open(directory / "scan.png") as original:
+                    measurements = inspect_image(original.convert("RGB"), expected_count=len(reference) if reference else None)
+                self.stage(job_id, "resolve", 88)
+                draft = build_section(card["name"], *size, measurements, reference)
+                checks = check_result(draft, measurements.get("warnings", ()), measurements.get("alignment_warnings", ()))
+            result = {"job_id": str(job_id), "revision": 0, "raw": draft, "draft": draft, "recognition": recognition, **checks}
+            if recognition == "polza":
+                result.update(review=review, can_download_review=True)
             status = "ready" if checks["complete"] else "needs_input"
             with self.lock:
                 write_json(directory / "result.json", result)

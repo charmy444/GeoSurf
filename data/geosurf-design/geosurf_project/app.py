@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import FastAPI, File, Query, Request, UploadFile
+from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -133,17 +133,50 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     async def handle_job_error(request: Request, error: JobError):
         return JSONResponse({"error": {"code": error.code, "message": error.message}}, status_code=error.status)
 
+    def require_site_origin(request: Request):
+        origin = request.headers.get("origin")
+        if origin is not None and origin != str(request.base_url).rstrip("/"):
+            raise JobError(403, "invalid_origin", "Запустите распознавание со страницы GeoSurf.")
+
     @app.get(f"{base}/health")
     def health():
-        return {"status": "ok", "ollama_configured": bool(os.environ.get("GEOSURF_OLLAMA_MODEL", "").strip())}
+        from .polza import configured
+
+        return {
+            "status": "ok", "ollama_configured": bool(os.environ.get("GEOSURF_OLLAMA_MODEL", "").strip()),
+            "polza_configured": configured(),
+        }
 
     @app.post(f"{base}/jobs", status_code=202)
-    async def create_job(request: Request, image: UploadFile = File(), workbook: UploadFile | None = File(default=None)):
+    async def create_job(request: Request, image: UploadFile = File(), workbook: UploadFile | None = File(default=None),
+                         recognition: str = Form(default="local"), legend: UploadFile | None = File(default=None)):
+        if recognition not in {"local", "polza"}:
+            raise JobError(422, "unknown_recognition", "Неизвестный режим обработки разреза.")
+        if recognition == "polza":
+            from .polza import configured
+
+            require_site_origin(request)
+            if not configured():
+                raise JobError(503, "polza_unavailable", "Распознавание не настроено на сервере.")
+            if workbook is not None:
+                raise JobError(422, "polza_workbook_conflict", "Для распознавания загрузите разрез и легенду. XLSX нужен для локального режима.")
+        elif legend is not None:
+            raise JobError(422, "unexpected_legend", "Изображение легенды используется в режиме распознавания.")
         name = (image.filename or "Разрез").replace("\\", "/").rsplit("/", 1)[-1][:180] or "Разрез"
         image_bytes = await upload_bytes(image, MAX_IMAGE_BYTES, "Изображение")
         workbook_bytes = await upload_bytes(workbook, MAX_WORKBOOK_BYTES, "Таблица") if workbook is not None else None
         decoded = await run_in_threadpool(decode_image, image_bytes)
-        return await run_in_threadpool(request.app.state.jobs.create, decoded, name, workbook_bytes, original=image_bytes)
+        decoded_legend = None
+        if legend is not None:
+            legend_bytes = await upload_bytes(legend, MAX_IMAGE_BYTES, "Легенда")
+            try:
+                decoded_legend = await run_in_threadpool(decode_image, legend_bytes)
+            except JobError as error:
+                raise JobError(error.status, error.code, f"Легенда. {error.message}") from error
+        return await run_in_threadpool(
+            request.app.state.jobs.create, decoded, name, workbook_bytes,
+            original=image_bytes, recognition=recognition, legend=decoded_legend,
+        )
 
     @app.get(f"{base}/jobs/{{job_id}}")
     def get_job(job_id: UUID, request: Request):
@@ -172,23 +205,49 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.post(f"{base}/jobs/{{job_id}}/retry", status_code=202)
     def retry_job(job_id: UUID, request: Request):
-        return request.app.state.jobs.retry(job_id)
+        jobs = request.app.state.jobs
+        if jobs.card(job_id).get("recognition") == "polza":
+            require_site_origin(request)
+        return jobs.retry(job_id)
 
     @app.get(f"{base}/jobs/{{job_id}}/export.xlsx")
     def download_workbook(job_id: UUID, request: Request, revision: int = Query(default=0, ge=0)):
         from .section import export_workbook
 
-        result = request.app.state.jobs.result(job_id)
+        jobs = request.app.state.jobs
+        result = jobs.result(job_id)
         if revision != result["revision"]:
             raise JobError(409, "revision_mismatch", "Указанной ревизии нет.")
         if not result["can_export"]:
             raise JobError(409, "export_unavailable", "В результате пока нет скважин для выгрузки.")
+        if result.get("recognition") == "polza":
+            return polza_workbook(jobs, job_id, "main")
         filename = quote(f"GeoSurf-{str(job_id)[:8]}.xlsx")
         return Response(
             export_workbook(result["draft"]),
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
         )
+
+    def polza_workbook(jobs, job_id, kind):
+        from .polza import WORKBOOKS, output_dir
+
+        path = output_dir(jobs.job_dir(job_id), jobs.card(job_id)["attempt"]) / WORKBOOKS[kind]
+        if not path.is_file():
+            raise JobError(404, "workbook_unavailable", "Файл выгрузки для этого задания отсутствует.")
+        suffix = "-проверка" if kind == "review" else ""
+        return FileResponse(path, filename=f"GeoSurf-{str(job_id)[:8]}{suffix}.xlsx",
+                            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+    @app.get(f"{base}/jobs/{{job_id}}/review.xlsx")
+    def download_review(job_id: UUID, request: Request, revision: int = Query(default=0, ge=0)):
+        jobs = request.app.state.jobs
+        result = jobs.result(job_id)
+        if revision != result["revision"]:
+            raise JobError(409, "revision_mismatch", "Указанной ревизии нет.")
+        if not result.get("can_download_review"):
+            raise JobError(404, "review_unavailable", "Для этого задания нет отдельной книги проверки.")
+        return polza_workbook(jobs, job_id, "review")
 
     @app.get("/", include_in_schema=False)
     @app.get("/index.html", include_in_schema=False)

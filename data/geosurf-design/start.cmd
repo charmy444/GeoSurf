@@ -3,9 +3,9 @@ setlocal
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" call :create_env
 if not exist ".venv\Scripts\python.exe" exit /b 1
-if not exist ".venv\geosurf-installed" (
+if not exist ".venv\geosurf-installed-v2" (
   ".venv\Scripts\python.exe" -m pip install -r requirements-web.txt || exit /b 1
-  type nul > ".venv\geosurf-installed"
+  type nul > ".venv\geosurf-installed-v2"
 )
 ".venv\Scripts\python.exe" -m geosurf_project %*
 exit /b %errorlevel%

@@ -16,13 +16,17 @@ const replaceError = document.querySelector('#replace-error');
 const status = document.querySelector('#file-status');
 const exampleDownload = document.querySelector('.example-download');
 const modelForm = document.querySelector('#model-form');
-const modelWorkbook = document.querySelector('#model-workbook');
+const modelLegend = document.querySelector('#model-legend');
 const openModelButton = document.querySelector('#open-model');
+const recognizeButton = document.querySelector('#recognize-model');
 const modelError = document.querySelector('#model-error');
 const resultData = document.querySelector('#result-data');
 const resultXlsx = document.querySelector('#result-xlsx');
+const reviewXlsx = document.querySelector('#review-xlsx');
+const openReview = document.querySelector('#open-review');
 const resultTableExpand = resultScreen.querySelector('.table-expand');
 const tableStatus = document.querySelector('#table-status');
+const processingMessage = 'Идёт обработка файла и формирование .xlsx';
 const modelPreview = document.querySelector('#result-model-preview');
 const modelPreviewLabel = document.querySelector('#model-preview-label');
 const examplePreviewSource = modelPreview.getAttribute('src');
@@ -34,6 +38,7 @@ const historyLimit = 50;
 
 let currentUrl;
 let currentFile;
+let currentRecord;
 let modelJob;
 let modelPreviewUrl;
 let latestSelection = 0;
@@ -103,6 +108,18 @@ async function recordFile(file) {
   for (const old of persisted ? previous.slice(historyLimit - 1) : []) {
     if (old.id) void fileStore('readwrite', store => store.delete(old.id)).catch(() => {});
   }
+  return persisted && saved ? id : undefined;
+}
+
+async function rememberJob(recordId, job) {
+  const id = await recordId;
+  if (!id) return;
+  const records = readHistory();
+  const record = records.find(entry => entry.id === id);
+  if (!record) return;
+  record.jobId = job.id;
+  record.recognition = job.recognition;
+  saveHistory(records);
 }
 
 function renderHistory() {
@@ -149,7 +166,7 @@ function renderHistory() {
           const file = await fileStore('readonly', store => store.get(record.id));
           if (selection !== latestSelection) return;
           if (!file) throw new Error();
-          await showFile(file, false);
+          await showFile(file, record);
         } catch {
           if (selection === latestSelection) historyError.textContent = 'Не удалось открыть файл из истории. Загрузите его заново.';
         }
@@ -298,6 +315,61 @@ for (const button of document.querySelectorAll('.table-expand')) {
   });
 }
 
+const reviewDialog = document.querySelector('#project-review');
+const reviewReport = reviewDialog.querySelector('.review-report');
+const reviewFieldNames = {
+  number: 'номер', mouth_elevation_m: 'отметка устья', groundwater_depth_m: 'глубина воды',
+  groundwater_elevation_m: 'отметка уровня воды', total_depth_m: 'глубина скважины',
+  description: 'порода', bottom_elevation_m: 'отметка подошвы', boundary_needs_review: 'граница слоя',
+  top_depth_m: 'глубина кровли', bottom_depth_m: 'глубина подошвы', category: 'категория интервала',
+  percent: 'содержание, %',
+};
+openReview.addEventListener('click', () => reviewDialog.showModal());
+
+function showReview(review) {
+  reviewReport.replaceChildren();
+  const paragraph = (message, className = '') => {
+    const element = document.createElement('p');
+    element.className = className;
+    element.textContent = GeoSurfJobs.displayMessage(message);
+    reviewReport.append(element);
+  };
+  if (!review) {
+    paragraph('Для этого задания нет структурированного отчёта. Если доступна книга проверки, замечания можно сверить в ней.');
+    return;
+  }
+  const section = (title, items) => {
+    if (!items.length) return;
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    const list = document.createElement('ul');
+    for (const { source, message, target, target_status: match, field } of items) {
+      const location = [];
+      if (match === 'unresolved') {
+        location.push('Место на разрезе не определено');
+      } else if (target.well_id) {
+        location.push(target.well_number ? `Скважина ${target.well_number}` : `Скважина № ${target.well_index} в ответе`);
+        if (target.layer_index) location.push(`слой ${target.layer_index}`);
+        if (target.interval_index) location.push(`интервал ${target.interval_index}`);
+      } else {
+        location.push('Весь разрез');
+      }
+      if (Object.hasOwn(reviewFieldNames, field)) location.push(reviewFieldNames[field]);
+      const item = document.createElement('li');
+      const label = document.createElement('strong');
+      label.textContent = [source === 'model' ? 'Модель' : 'Проверка программы', ...location].join(' · ');
+      item.append(label, document.createTextNode(GeoSurfJobs.displayMessage(message)));
+      list.append(item);
+    }
+    reviewReport.append(heading, list);
+  };
+  if (review.model_summary) paragraph(`Общие замечания модели. ${review.model_summary}`);
+  section('Требуют проверки', review.warnings);
+  section('Наблюдения модели', review.observations);
+  if (!review.warnings.length) paragraph('В отчёте нет отдельных замечаний. Данные разреза требуют сверки.');
+  for (const notice of review.notices) paragraph(notice, 'review-limits');
+}
+
 const tableResize = new ResizeObserver(entries => {
   for (const { target } of entries) {
     if (!target.offsetHeight) continue;
@@ -341,6 +413,13 @@ function showTableMessage(message) {
   resultData.replaceChildren(row);
 }
 
+function updateModelControls() {
+  const busy = Boolean(modelJob?.pending);
+  const canOpen = modelJob?.result && (modelJob.recognition === 'local' || modelJob.result.can_export);
+  openModelButton.disabled = busy || !canOpen;
+  recognizeButton.disabled = modelLegend.disabled = busy;
+}
+
 function resetModelJob() {
   modelJob?.controller.abort();
   modelJob = undefined;
@@ -355,26 +434,32 @@ function resetModelJob() {
   resultTableExpand.disabled = true;
   resultXlsx.removeAttribute('href');
   resultXlsx.setAttribute('aria-disabled', 'true');
-  openModelButton.disabled = false;
-  openModelButton.textContent = 'Показать 3D-модель';
+  reviewXlsx.removeAttribute('href');
+  reviewXlsx.hidden = true;
+  openReview.hidden = true;
+  reviewReport.replaceChildren();
+  updateModelControls();
   tableStatus.textContent = '';
   showTableMessage('Данные появятся после обработки изображения.');
 }
 
 function showResultTable(result, id) {
   const { draft } = result;
+  const polza = result.recognition === 'polza';
+  const unknown = polza ? 'Необходима ручная проверка' : '—';
   const wells = draft.profiles.flatMap(profile => profile.wells);
   const rocks = new Map(draft.classes.map(item => [item.lithology_class_id, item.label]));
-  const format = field => Number.isFinite(field?.value) ? measures.format(field.value) : '—';
+  const format = field => Number.isFinite(field?.value) ? measures.format(field.value) : unknown;
   resultTableExpand.disabled = wells.length === 0;
   if (wells.length) {
     resultData.replaceChildren(...wells.map(well => {
       const row = document.createElement('tr');
       const lithologies = [...new Set(well.layers.map(layer => rocks.get(layer.lithology_class_id?.value)).filter(Boolean))];
-      row.insertCell().textContent = well.number?.value ?? '—';
+      if (polza && well.layers.some(layer => !layer.lithology_class_id?.value)) lithologies.push(unknown);
+      row.insertCell().textContent = well.number?.value ?? unknown;
       row.insertCell().textContent = format(well.mouth_elevation_m);
       row.insertCell().textContent = format(well.groundwater_elevation_m);
-      row.insertCell().textContent = lithologies.join(', ') || '—';
+      row.insertCell().textContent = lithologies.join(', ') || (polza ? 'Слои не определены' : '—');
       return row;
     }));
   } else {
@@ -384,23 +469,64 @@ function showResultTable(result, id) {
     resultXlsx.href = `${GeoSurfJobs.endpoint(id)}/export.xlsx?revision=${encodeURIComponent(result.revision)}`;
     resultXlsx.removeAttribute('aria-disabled');
   }
-  tableStatus.textContent = result.status === 'needs_input' ? 'Часть данных требует проверки. Замечания показаны в 3D-просмотре.' : '';
+  if (result.can_download_review) {
+    reviewXlsx.href = `${GeoSurfJobs.endpoint(id)}/review.xlsx?revision=${encodeURIComponent(result.revision)}`;
+    reviewXlsx.hidden = false;
+  }
+  if (polza) {
+    showReview(result.review);
+    openReview.hidden = false;
+  }
+  tableStatus.textContent = polza ? (result.can_export
+    ? 'XLSX готов. Проверьте данные по разрезу и легенде.'
+    : 'На разрезе не определены скважины для основного XLSX.')
+    : result.status === 'needs_input' ? 'Часть данных требует проверки. Замечания показаны в 3D-просмотре.' : '';
 }
 
-async function updateResultTable(job) {
+async function prepareModel(recognition, { jobId, legend } = {}) {
+  resetModelJob();
+  if (location.protocol === 'file:') {
+    modelError.textContent = 'Для обработки разрезов запустите GeoSurf через start.cmd.';
+    return;
+  }
+  const file = currentFile;
+  const record = currentRecord;
+  const job = { controller: new AbortController(), recognition, id: jobId, pending: true };
   const { signal } = job.controller;
+  modelJob = job;
+  tableStatus.textContent = processingMessage;
+  updateModelControls();
   try {
+    if (recognition === 'auto') {
+      const { polza_configured: polza } = await GeoSurfJobs.health(signal);
+      if (signal.aborted) return;
+      job.recognition = polza ? 'polza' : 'local';
+    }
+    if (!job.id) {
+      tableStatus.textContent = processingMessage;
+      job.id = await GeoSurfJobs.start(file, { legend, recognition: job.recognition, signal });
+    }
+    if (signal.aborted) return;
+    void rememberJob(record, job);
     const result = await GeoSurfJobs.result(job.id, {
       signal,
-      onProgress: message => { if (!signal.aborted) tableStatus.textContent = message; },
+      onProgress: () => { if (!signal.aborted) tableStatus.textContent = processingMessage; },
     });
-    if (!signal.aborted) showResultTable(result, job.id);
+    if (!signal.aborted) {
+      job.result = result;
+      showResultTable(result, job.id);
+    }
   } catch (problem) {
     if (signal.aborted) return;
-    job.controller.abort();
-    modelJob = undefined;
-    tableStatus.textContent = problem.message;
+    modelError.textContent = problem.message;
+    tableStatus.textContent = '';
+    if (job.recognition === 'polza') recognizeButton.closest('details').open = true;
     showTableMessage('Данные таблицы пока недоступны.');
+  } finally {
+    if (modelJob === job) {
+      job.pending = false;
+      updateModelControls();
+    }
   }
 }
 
@@ -419,7 +545,7 @@ function listenForModelPreview(job) {
   });
 }
 
-async function showFile(file, addToHistory = true) {
+async function showFile(file, record) {
   const selection = ++latestSelection;
   clearMessages();
   try {
@@ -457,20 +583,22 @@ async function showFile(file, addToHistory = true) {
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = url;
     currentFile = file;
-    modelWorkbook.value = '';
-    resetModelJob();
+    currentRecord = record ? Promise.resolve(record.id) : recordFile(file);
+    modelLegend.value = '';
+    recognizeButton.closest('details').open = false;
 
     const fileFormat = isPng ? 'PNG' : 'JPEG';
     document.querySelector('#file-format').textContent = fileFormat;
     const filename = geosurfFilename(file.name);
     document.querySelector('#file-name').textContent = filename;
     document.querySelector('#file-size').textContent = `${fileFormat} · ${formats.format(file.size / 1024)} КБ`;
-    if (addToHistory) void recordFile(file);
     if (resultScreen.hidden) {
       history.pushState(null, '', '#file');
       showScreen('file');
     }
     status.textContent = `Открыт файл ${filename}.`;
+    const recognition = record?.recognition === 'polza' ? 'polza' : 'local';
+    void prepareModel(record ? recognition : 'auto', { jobId: record?.jobId });
   } catch (problem) {
     if (selection === latestSelection) {
       if (!historyScreen.hidden) historyError.textContent = problem.message;
@@ -488,60 +616,29 @@ input.addEventListener('change', () => {
   if (file) void showFile(file);
 });
 
-modelWorkbook.addEventListener('change', resetModelJob);
-modelForm.addEventListener('submit', async event => {
+recognizeButton.addEventListener('click', () => {
+  if (!currentFile || modelJob?.pending) return;
+  const legend = modelLegend.files[0];
+  if (legend && !/\.(?:jpe?g|png)$/i.test(legend.name)) {
+    modelError.textContent = 'Выберите изображение легенды в формате JPG или PNG.';
+    return;
+  }
+  void prepareModel('polza', { legend });
+});
+modelForm.addEventListener('submit', event => {
   event.preventDefault();
-  if (!currentFile || openModelButton.disabled) return;
-  modelError.textContent = '';
-  if (location.protocol === 'file:') {
-    modelError.textContent = 'Для 3D запустите GeoSurf через start.cmd и откройте сайт на localhost.';
-    return;
-  }
-  const [book] = modelWorkbook.files;
-  if (book && !/\.xlsx$/i.test(book.name)) {
-    modelError.textContent = 'Выберите таблицу формата XLSX.';
-    return;
-  }
+  if (openModelButton.disabled || !modelJob?.result) return;
+  const job = modelJob;
+  const url = new URL('./viewer/', location.href);
+  url.searchParams.set('job', job.id);
   const viewer = window.open('', '_blank');
   if (viewer) {
     viewer.opener = null;
-    viewer.document.title = 'GeoSurf 3D';
-    viewer.document.body.textContent = 'Отправляем разрез на обработку…';
-  }
-  openModelButton.disabled = true;
-  openModelButton.textContent = 'Подготавливаем разрез…';
-  const job = modelJob ?? { controller: new AbortController() };
-  modelJob = job;
-  try {
-    if (!job.id) {
-      tableStatus.textContent = 'Отправляем разрез на обработку…';
-      job.id = await GeoSurfJobs.start(currentFile, book, job.controller.signal);
-      if (job.controller.signal.aborted) {
-        viewer?.close();
-        return;
-      }
-      void updateResultTable(job);
-    }
-    const url = new URL('./viewer/', location.href);
-    url.searchParams.set('job', job.id);
-    if (viewer && !viewer.closed) {
-      listenForModelPreview(job);
-      if (job.previewChannel && !modelPreviewUrl) url.searchParams.set('preview', '1');
-      viewer.location.replace(url.href);
-    }
-    else if (!viewer) location.assign(url.href);
-  } catch (problem) {
-    if (viewer && !viewer.closed) viewer.close();
-    if (!job.controller.signal.aborted) {
-      modelJob = undefined;
-      modelError.textContent = problem.message;
-      tableStatus.textContent = '';
-    }
-  } finally {
-    if (!job.controller.signal.aborted) {
-      openModelButton.disabled = false;
-      openModelButton.textContent = 'Показать 3D-модель';
-    }
+    listenForModelPreview(job);
+    if (job.previewChannel && !modelPreviewUrl) url.searchParams.set('preview', '1');
+    viewer.location.replace(url.href);
+  } else {
+    location.assign(url.href);
   }
 });
 

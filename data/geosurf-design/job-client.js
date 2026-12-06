@@ -4,6 +4,8 @@ const GeoSurfJobs = (() => {
     queued: 'Ожидает обработки',
     geometry: 'Поиск скважин на изображении',
     recognition: 'Распознавание подписей',
+    polza_preparation: 'Проверяем легенду и подготавливаем фрагменты скважин',
+    polza_request: 'Идёт обработка файла и формирование .xlsx',
     resolve: 'Сверка данных и масштаба',
     review: 'Требуется проверка данных',
     complete: 'Разрез обработан',
@@ -22,7 +24,7 @@ const GeoSurfJobs = (() => {
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) {
       const message = data?.error?.message ?? data?.detail;
-      throw new Error(typeof message === 'string' ? message : 'Сервер GeoSurf не вернул данные разреза.');
+      throw new Error(typeof message === 'string' ? displayMessage(message) : 'Сервер GeoSurf не вернул данные разреза.');
     }
     return data;
   }
@@ -34,10 +36,14 @@ const GeoSurfJobs = (() => {
     return `${jobsUrl}/${id}`;
   }
 
-  async function start(image, workbook, signal) {
+  async function start(image, { workbook, recognition, legend, signal }) {
     const form = new FormData();
     form.append('image', image, geosurfFilename(image.name));
     if (workbook) form.append('workbook', workbook);
+    if (recognition === 'polza') {
+      form.append('recognition', recognition);
+      if (legend) form.append('legend', legend, geosurfFilename(legend.name));
+    }
     const job = await json(jobsUrl, { method: 'POST', body: form, signal });
     endpoint(job.job_id);
     return job.job_id;
@@ -47,15 +53,23 @@ const GeoSurfJobs = (() => {
     const url = endpoint(id);
     let job = await json(url, { signal });
     while (job.status === 'queued' || job.status === 'running') {
-      onProgress?.(stages[job.progress?.stage] ?? stages.geometry, job.progress?.percent);
+      onProgress?.('Идёт обработка файла и формирование .xlsx', job.progress?.percent);
       await new Promise(resolve => setTimeout(resolve, 750));
       job = await json(url, { signal });
     }
     if (job.status !== 'ready' && job.status !== 'needs_input') {
-      throw new Error(job.error?.message ?? stages[job.status] ?? 'Не удалось подготовить данные.');
+      throw new Error(displayMessage(job.error?.message ?? stages[job.status] ?? 'Не удалось подготовить данные.'));
     }
     return json(`${url}/result`, { signal });
   }
 
-  return { start, result, endpoint };
+  function health(signal) {
+    return json('/api/v1/health', { signal });
+  }
+
+  function displayMessage(message) {
+    return String(message).replace(/Polza\s*AI|polza\.ai|Польза\s*AI/gi, 'сервис обработки');
+  }
+
+  return { start, result, endpoint, health, displayMessage };
 })();

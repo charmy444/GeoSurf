@@ -608,13 +608,14 @@ function showDataset(result, endpoint) {
   byId('scene-name').textContent = filename.replace(/\.[^.]+$/, '');
   document.title = `GeoSurf 3D · ${filename}`;
   const layerCount = wells.reduce((count, well) => count + well.displayLayers.length, 0);
-  byId('status').textContent = wells.length ? `Скважин: ${wells.length} · Интервалов слоёв: ${layerCount}` : 'Данные о скважинах отсутствуют';
+  const counts = wells.length ? `Скважин: ${wells.length} · Интервалов слоёв: ${layerCount}` : 'Данные о скважинах отсутствуют';
+  byId('status').textContent = result.recognition === 'polza' ? `Предварительные данные · ${counts}` : counts;
   wellSelect.replaceChildren(...wells.map((well, index) => new Option(`${well.id} · ${well.profileName}`, index)));
   const notes = [...new Set((result.warnings ?? result.validation?.warnings ?? []).map(warning => warning.message).filter(Boolean))];
   if (result.status === 'needs_input' && !notes.length) notes.push('Часть данных требует проверки.');
   byId('warning-list').replaceChildren(...notes.map(message => {
     const item = document.createElement('li');
-    item.textContent = message;
+    item.textContent = GeoSurfJobs.displayMessage(message);
     return item;
   }));
   byId('warnings').hidden = !notes.length;

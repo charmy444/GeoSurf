@@ -47,15 +47,26 @@
       "additionalProperties": false,
       "required": ["source", "points_px"],
       "properties": {
-        "source": {"enum": ["ocr", "geometry", "legend", "manual", "derived"]},
+        "source": {"enum": ["ocr", "geometry", "legend", "manual", "derived", "model"]},
         "points_px": {"type": "array", "items": {"$ref": "#/$defs/pointPx"}},
         "raw_text": {"type": "string", "minLength": 1},
         "legend_ref": {"type": "string", "minLength": 1},
         "note": {"type": "string", "minLength": 1}
       },
-      "if": {"properties": {"source": {"const": "legend"}}},
-      "then": {"required": ["legend_ref"]},
-      "else": {"properties": {"points_px": {"minItems": 1}}}
+      "allOf": [
+        {
+          "if": {"properties": {"source": {"const": "legend"}}},
+          "then": {"required": ["legend_ref"]}
+        },
+        {
+          "if": {"properties": {"source": {"const": "model"}}},
+          "then": {"required": ["note"]},
+          "else": {
+            "if": {"properties": {"source": {"not": {"const": "legend"}}}},
+            "then": {"properties": {"points_px": {"minItems": 1}}}
+          }
+        }
+      ]
     },
     "field": {
       "type": "object",
