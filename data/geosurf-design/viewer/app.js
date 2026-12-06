@@ -636,7 +636,7 @@ function showProgress(message, percent) {
 }
 
 function publishModelPreview(id) {
-  if (!globalThis.BroadcastChannel || !renderer || view === 'scan') return;
+  if (!renderer || view === 'scan') return;
   const source = renderer.domElement;
   if (!source.width || !source.height) return;
   const preview = document.createElement('canvas');
@@ -645,6 +645,10 @@ function publishModelPreview(id) {
   preview.height = Math.max(1, Math.round(source.height * scale));
   renderer.render(scene, camera);
   preview.getContext('2d').drawImage(source, 0, 0, preview.width, preview.height);
+  try {
+    sessionStorage.setItem('geosurf-model-preview', JSON.stringify({ id, image: preview.toDataURL('image/jpeg', 0.8) }));
+  } catch { /* Просмотр модели работает и без сохранения миниатюры. */ }
+  if (!globalThis.BroadcastChannel) return;
   preview.toBlob(blob => {
     if (!blob) return;
     const channel = new BroadcastChannel(`geosurf-preview-${id}`);
