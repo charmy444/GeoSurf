@@ -40,7 +40,6 @@ let currentUrl;
 let currentFile;
 let currentRecord;
 let modelJob;
-let modelPreviewUrl;
 let latestSelection = 0;
 let dragDepth = 0;
 let unsavedHistory;
@@ -243,6 +242,15 @@ function showLocation(moveFocus = true) {
   latestSelection++;
   clearMessages();
   if (location.hash === '#file' && !currentUrl) {
+    let saved = history.state?.geosurfJob;
+    try { saved ??= JSON.parse(sessionStorage.getItem('geosurf-project') || 'null'); } catch { }
+    if (saved?.id && saved?.name) {
+      showScreen('file', moveFocus);
+      void restoreProject(saved);
+      return;
+    }
+  }
+  if (location.hash === '#file' && !currentUrl) {
     history.replaceState(null, '', location.href.split('#')[0]);
   }
   const screen = location.hash === '#history' ? 'history' : location.hash === '#example' ? 'example' : location.hash === '#file' ? 'file' : 'upload';
@@ -424,13 +432,9 @@ function resetModelJob() {
   modelJob?.controller.abort();
   modelJob = undefined;
   modelError.textContent = '';
-  if (modelPreviewUrl) {
-    URL.revokeObjectURL(modelPreviewUrl);
-    modelPreviewUrl = undefined;
-    modelPreview.src = examplePreviewSource;
-    modelPreview.alt = 'Пример 3D-модели геологического разреза';
-    modelPreviewLabel.textContent = 'Пример 3D-модели';
-  }
+  modelPreview.src = examplePreviewSource;
+  modelPreview.alt = 'Пример 3D-модели геологического разреза';
+  modelPreviewLabel.textContent = 'Пример 3D-модели';
   resultTableExpand.disabled = true;
   resultXlsx.removeAttribute('href');
   resultXlsx.setAttribute('aria-disabled', 'true');
@@ -530,22 +534,34 @@ async function prepareModel(recognition, { jobId, legend } = {}) {
   }
 }
 
-function listenForModelPreview(job) {
-  if (!globalThis.BroadcastChannel || job.previewChannel || modelPreviewUrl) return;
-  const channel = new BroadcastChannel(`geosurf-preview-${job.id}`);
-  job.previewChannel = channel;
-  job.controller.signal.addEventListener('abort', () => channel.close(), { once: true });
-  channel.addEventListener('message', ({ data }) => {
-    if (modelJob !== job || !(data instanceof Blob) || data.type !== 'image/jpeg') return;
-    modelPreviewUrl = URL.createObjectURL(data);
-    modelPreview.src = modelPreviewUrl;
-    modelPreview.alt = '3D-модель загруженного разреза';
-    modelPreviewLabel.textContent = 'Модель разреза';
-    channel.close();
-  });
+async function restoreProject(saved) {
+  const selection = latestSelection;
+  try {
+    const response = await fetch(`${GeoSurfJobs.endpoint(saved.id)}/original-image`);
+    if (!response.ok) throw new Error();
+    const blob = await response.blob();
+    if (selection !== latestSelection) return;
+    const file = new File([blob], saved.name, { type: blob.type });
+    await showFile(file, { id: saved.recordId, jobId: saved.id, recognition: saved.recognition }, true);
+    if (currentFile !== file) return;
+    try {
+      const preview = JSON.parse(sessionStorage.getItem('geosurf-model-preview') || 'null');
+      if (preview?.id === saved.id && typeof preview.image === 'string' && preview.image.startsWith('data:image/jpeg;base64,')) {
+        modelPreview.src = preview.image;
+        modelPreview.alt = '3D-модель загруженного разреза';
+        modelPreviewLabel.textContent = 'Модель разреза';
+      }
+    } catch { }
+  } catch {
+    if (selection === latestSelection) {
+      history.replaceState(null, '', location.pathname);
+      showScreen('upload');
+      uploadError.textContent = 'Не удалось восстановить проект. Загрузите файл заново.';
+    }
+  }
 }
 
-async function showFile(file, record) {
+async function showFile(file, record, preserveJobState = false) {
   const selection = ++latestSelection;
   clearMessages();
   try {
@@ -583,6 +599,7 @@ async function showFile(file, record) {
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = url;
     currentFile = file;
+    if (!preserveJobState && history.state?.geosurfJob) history.replaceState(null, '', location.href);
     currentRecord = record ? Promise.resolve(record.id) : recordFile(file);
     modelLegend.value = '';
     recognizeButton.closest('details').open = false;
@@ -631,15 +648,12 @@ modelForm.addEventListener('submit', event => {
   const job = modelJob;
   const url = new URL('./viewer/', location.href);
   url.searchParams.set('job', job.id);
-  const viewer = window.open('', '_blank');
-  if (viewer) {
-    viewer.opener = null;
-    listenForModelPreview(job);
-    if (job.previewChannel && !modelPreviewUrl) url.searchParams.set('preview', '1');
-    viewer.location.replace(url.href);
-  } else {
-    location.assign(url.href);
-  }
+  url.searchParams.set('preview', '1');
+  const saved = { id: job.id, name: currentFile.name, recognition: job.recognition,
+    recordId: readHistory().find(record => record.jobId === job.id)?.id };
+  history.replaceState({ geosurfJob: saved }, '', '#file');
+  try { sessionStorage.setItem('geosurf-project', JSON.stringify(saved)); } catch { }
+  location.assign(url.href);
 });
 
 function isFileDrag(event) {

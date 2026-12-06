@@ -72,6 +72,9 @@ body > .legacy-header { background: var(--background); height: auto; min-height:
   font-size: .875rem;
   line-height: 1.35;
 }
+#right-panel #tab-legend :is([class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"], [class~="text-xs"]) {
+  font-size: .75rem;
+}
 #right-panel .truncate { white-space: normal; overflow-wrap: anywhere; }
 .example-inspector-dock {
   position: absolute;
@@ -93,6 +96,9 @@ body > .legacy-header { background: var(--background); height: auto; min-height:
   display: flex;
   flex-wrap: wrap;
 }
+#right-panel [class~="grid-cols-3"]:has(> .pal-btn) {
+  flex-wrap: nowrap;
+}
 #right-panel :is(.pal-btn, .bh-btn, [id^="tab-btn-"]) {
   flex: 1 1 auto;
   color: var(--muted);
@@ -104,6 +110,12 @@ body > .legacy-header { background: var(--background); height: auto; min-height:
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: center;
+}
+#right-panel #tab-legend .pal-btn,
+#right-panel #tab-view .pal-btn {
+  padding-inline: .25rem;
+  font-size: .68rem;
+  overflow-wrap: normal;
 }
 #right-panel :is(.pal-btn, .bh-btn)[class~="font-semibold"],
 #right-panel [id^="tab-btn-"][class~="font-semibold"] {

@@ -50,6 +50,7 @@ def example_view(read_only: bool = False) -> str:
         toolbar = """<div class="viewer-toolbar" role="group" aria-label="Управление просмотром">
       <button class="site-return icon-button theme-toggle" type="button" aria-label="Тёмная тема" aria-pressed="false" data-theme-toggle></button>
       <button class="site-return icon-button" type="button" aria-label="Фото разреза" title="Фото разреза" data-section-photo="/example-assets/razrez-1.jpg"></button>
+      <a class="site-return" href="/index.html">Вернуться на главную</a>
     </div>"""
         source = source.replace(actions, toolbar + actions, 1)
         source = re.sub(r'<button onclick="setCameraPreset\(\'iso\'\)"[^>]*>\s*<svg.*?Исходный ракурс.*?</button>',

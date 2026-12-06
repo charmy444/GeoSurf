@@ -9,10 +9,12 @@
   <meta name="theme-color" content="#e8eff6">
   <title>GeoSurf — загрузка разреза</title>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./assets/motion/serega-gentle.css">
   <script src="./example-assets/razrez-1.js" defer></script>
   <script src="./viewer/filename.js" defer></script>
   <script src="./job-client.js" defer></script>
   <script src="./upload.js" defer></script>
+  <script type="module" src="./assets/motion/reveals.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace">К содержимому</a>
@@ -44,7 +46,7 @@
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V4h16v16H4Zm0-5 5-5 4 4 3-3 4 4"/><circle cx="16" cy="8" r="1.5"/></svg>
           Пример разреза
         </a>
-        <a class="nav-link" href="./viewer/example?mode=read" target="_blank" rel="noopener" aria-label="3D-модель примера, откроется в новой вкладке">
+        <a class="nav-link" href="./viewer/example?mode=read" aria-label="3D-модель примера">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5m8 4.5v9"/>
           </svg>
@@ -56,7 +58,7 @@
         <section id="upload-screen" class="hero" aria-labelledby="page-title" data-enter>
           <div class="wrap">
             <div class="page-head">
-              <h1 id="page-title" tabindex="-1">Загрузите разрез<span class="accent" aria-hidden="true">.</span></h1>
+              <h1 id="page-title" tabindex="-1"><span data-gentle>Загрузите разрез</span><span class="accent" aria-hidden="true">.</span></h1>
               <p>Загрузите изображение, чтобы получить таблицу разреза в формате .xlsx.</p>
             </div>
 
@@ -84,7 +86,7 @@
 
         <section id="result-screen" aria-labelledby="result-title" hidden>
           <div class="page-head">
-            <h1 id="result-title" tabindex="-1">Ваши данные<span class="accent" aria-hidden="true">.</span></h1>
+            <h1 id="result-title" tabindex="-1"><span data-gentle>Ваши данные</span><span class="accent" aria-hidden="true">.</span></h1>
             <p>Изображение и рабочие материалы проекта.</p>
           </div>
 
@@ -159,7 +161,7 @@
 
         <section id="history-screen" aria-labelledby="history-title" hidden>
           <div class="page-head">
-            <h1 id="history-title" tabindex="-1">История<span class="accent" aria-hidden="true">.</span></h1>
+            <h1 id="history-title" tabindex="-1"><span data-gentle>История</span><span class="accent" aria-hidden="true">.</span></h1>
             <p>Недавно открытые файлы.</p>
           </div>
           <div class="history-card">
@@ -171,7 +173,7 @@
 
         <section id="example-screen" aria-labelledby="example-title" hidden>
           <div class="page-head">
-            <h1 id="example-title" tabindex="-1">Пример разреза<span class="accent" aria-hidden="true">.</span></h1>
+            <h1 id="example-title" tabindex="-1"><span data-gentle>Пример разреза</span><span class="accent" aria-hidden="true">.</span></h1>
             <p>Разрез_1 и данные из исходной таблицы.</p>
           </div>
           <div class="example-layout">
@@ -189,7 +191,7 @@
                 <img src="./assets/geosurf-3d.jpg" alt="Объёмная модель разреза Разрез_1 с координатными осями">
               </figure>
               <div class="model-card-actions">
-                <a class="button" href="./viewer/example?mode=read" target="_blank" rel="noopener">Открыть 3D-модель</a>
+                <a class="button" href="./viewer/example?mode=read">Открыть 3D-модель</a>
               </div>
             </section>
             <section class="card result-panel" aria-labelledby="example-table-title">
