@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e8eff6">
+  <title>GeoSurf 3D</title>
+  <script src="./theme.js"></script>
+  <link rel="stylesheet" href="../palette.css">
+  <link rel="stylesheet" href="../site-chrome.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+  <script src="./filename.js" defer></script>
+  <script src="../job-client.js" defer></script>
+  <script src="./geology-overlays.js" defer></script>
+  <script src="./workspace.js" defer></script>
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <header class="header viewer-shell">
+    <a class="brand" href="../index.html" aria-label="GeoSurf, главная">
+      <span class="site-logo" aria-hidden="true"></span>
+      <span class="brand-wordmark">GeoSurf</span>
+    </a>
+    <span class="header-label">Рабочее пространство для анализа разрезов</span>
+    <div class="viewer-toolbar" role="group" aria-label="Управление просмотром">
+      <button class="site-return icon-button theme-toggle" type="button" aria-label="Тёмная тема" aria-pressed="false" data-theme-toggle></button>
+      <button class="site-return icon-button" type="button" aria-label="Фото разреза" title="Фото разреза" data-section-photo disabled></button>
+      <a class="site-return" href="../index.html#file">Вернуться на главную</a>
+    </div>
+  </header>
+
+  <main class="viewer-shell viewer-page" aria-labelledby="scene-title">
+    <div class="viewer">
+    <div class="page-head viewer-heading">
+      <div>
+        <h1 id="scene-title"><span id="scene-name">Геологический разрез</span><span class="accent" aria-hidden="true">.</span></h1>
+        <p id="status" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="view">
+        <div class="empty-view" id="empty-view">
+          <div class="job-status" id="job-status" hidden>
+            <p id="job-message" role="status">Подготавливаем данные разреза.</p>
+            <progress id="job-progress" max="100" aria-label="Обработка разреза"></progress>
+          </div>
+          <p class="error" id="error" role="alert" hidden></p>
+        </div>
+        <div class="scene-viewport" id="model-view" hidden>
+          <div id="viewport" aria-label="Трёхмерная модель скважин"></div>
+          <div class="well-annotations" id="well-annotations" aria-label="Подписи скважин"></div>
+          <div class="scene-actions" id="scene-actions" aria-label="Масштаб">
+            <button class="btn" type="button" id="zoom-out" aria-label="Уменьшить">−</button>
+            <button class="btn" type="button" id="zoom-in" aria-label="Увеличить">+</button>
+          </div>
+        </div>
+        <div id="scan-view" hidden>
+          <img id="scan-image" alt="Загруженное изображение геологического разреза">
+          <span class="scan-marker" id="scan-marker" hidden></span>
+          <a class="site-return photo-source" id="scan-source" target="_blank" rel="noopener">Открыть в полном размере</a>
+        </div>
+
+        <div class="scene-tabs" id="scene-tabs" role="group" aria-label="Режим просмотра" hidden>
+          <button type="button" class="tab" data-view="block" aria-pressed="true">3D-блок</button>
+          <button type="button" class="tab" data-view="profile" aria-pressed="false">Профиль</button>
+          <button type="button" class="tab" data-view="slice" aria-pressed="false">Срез скважины</button>
+        </div>
+      </div>
+      <p class="model-note" id="model-note" hidden></p>
+    </div>
+
+    <div class="inspector-dock" hidden>
+      <button class="panel-toggle" type="button" id="inspector-toggle" aria-label="Свернуть панель" aria-controls="inspector" aria-expanded="true" data-panel-toggle></button>
+    <aside class="inspector" id="inspector" aria-label="Легенда и данные разреза" data-resizable-panel>
+      <div class="inspector-content">
+      <div class="inspector-tabs" role="tablist" aria-label="Панель разреза">
+        <button type="button" id="legend-tab" role="tab" aria-controls="legend-panel" aria-selected="true">Легенда</button>
+        <button type="button" id="view-tab" role="tab" aria-controls="view-panel" aria-selected="false" tabindex="-1">Вид</button>
+        <button type="button" id="well-tab" role="tab" aria-controls="well-panel" aria-selected="false" tabindex="-1">Скважина</button>
+      </div>
+      <div class="panel-body" id="legend-panel" role="tabpanel" aria-labelledby="legend-tab">
+        <ul class="legend" id="legend" aria-label="Условные обозначения"></ul>
+        <p class="panel-note" id="legend-empty" hidden>В этом разрезе нет подтверждённых данных для легенды.</p>
+      </div>
+      <div class="panel-body view-panel" id="view-panel" role="tabpanel" aria-labelledby="view-tab" hidden>
+        <label class="xray-toggle"><input id="xray" type="checkbox" checked> Рентген скважин</label>
+        <label class="xray-toggle"><input id="show-water" type="checkbox" checked> Уровень подземных вод</label>
+        <label class="xray-toggle"><input id="show-ore" type="checkbox" checked> Урановые интервалы</label>
+        <dl class="axis-note" id="axis-note">
+          <div><dt>X</dt><dd>Вдоль профиля</dd></div>
+          <div><dt>Y</dt><dd>Поперёк профиля</dd></div>
+          <div><dt>Z</dt><dd>Абсолютная отметка</dd></div>
+        </dl>
+      </div>
+      <section class="panel-body" id="well-panel" role="tabpanel" aria-labelledby="well-tab" hidden>
+        <div class="model-toolbar" id="model-toolbar">
+          <label class="well-choice">Скважина <select id="well" aria-label="Выбрать скважину"></select></label>
+          <button class="btn" id="previous-well" type="button" aria-label="Предыдущая скважина">‹</button>
+          <button class="btn" id="next-well" type="button" aria-label="Следующая скважина">›</button>
+        </div>
+        <h2 id="well-heading">Скважина</h2>
+        <dl class="detail-grid" id="well-details"></dl>
+        <label class="well-choice layer-choice">Слой <select id="layer" aria-label="Выбрать слой"></select></label>
+        <p id="layer-detail" aria-live="polite" hidden></p>
+      </section>
+      <details class="warnings" id="warnings" hidden>
+        <summary>Замечания к данным</summary>
+        <ul id="warning-list"></ul>
+      </details>
+      </div>
+    </aside>
+    </div>
+    </div>
+  </main>
+</body>
+</html>

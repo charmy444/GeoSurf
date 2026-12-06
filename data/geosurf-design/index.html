@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ru" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Откройте изображение геологического разреза в GeoSurf.">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="theme-color" content="#e8eff6">
+  <title>GeoSurf — загрузка разреза</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./assets/motion/serega-gentle.css">
+  <script src="./example-assets/razrez-1.js" defer></script>
+  <script src="./viewer/filename.js" defer></script>
+  <script src="./job-client.js" defer></script>
+  <script src="./upload.js" defer></script>
+  <script type="module" src="./assets/motion/reveals.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">К содержимому</a>
+  <div class="shell">
+    <header class="header">
+      <a class="brand" href="./index.html" data-screen="upload" aria-label="GeoSurf, главная">
+        <span class="site-logo" aria-hidden="true"></span>
+        <span class="brand-wordmark">GeoSurf</span>
+      </a>
+      <span class="header-label">Рабочее пространство для анализа разрезов</span>
+    </header>
+
+    <div class="layout">
+      <nav class="sidebar" aria-label="Разделы">
+        <a class="nav-link" href="./index.html" data-screen="upload" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M9 21v-7h6v7"/>
+          </svg>
+          Главная
+        </a>
+        <a class="nav-link" href="#history" data-screen="history">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>
+          История
+        </a>
+        <a class="nav-link" href="#example" data-screen="example">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V4h16v16H4Zm0-5 5-5 4 4 3-3 4 4"/><circle cx="16" cy="8" r="1.5"/></svg>
+          Пример разреза
+        </a>
+        <a class="nav-link" href="./viewer/example?mode=read" aria-label="3D-модель примера">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5m8 4.5v9"/>
+          </svg>
+          3D-модель
+        </a>
+      </nav>
+
+      <main id="workspace" tabindex="-1">
+        <section id="upload-screen" class="hero" aria-labelledby="page-title" data-enter>
+          <div class="wrap">
+            <div class="page-head">
+              <h1 id="page-title" tabindex="-1"><span data-gentle>Загрузите разрез</span><span class="accent" aria-hidden="true">.</span></h1>
+              <p>Загрузите изображение, чтобы получить таблицу разреза в формате .xlsx.</p>
+            </div>
+
+            <div class="upload-card">
+              <div id="drop-zone" class="drop-zone">
+                <div id="drop-intro">
+                  <div class="file-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 32" focusable="false">
+                      <path d="M4 1.5h12l7 7V28a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 1 28V4a2.5 2.5 0 0 1 3-2.5Z"/>
+                      <path d="M16 2v7h7M7 16h10M7 21h10M7 26h6"/>
+                    </svg>
+                  </div>
+                  <h2>Перетащите файл сюда</h2>
+                  <p>или выберите его на устройстве</p>
+                </div>
+                <button id="choose" class="button" type="button" aria-describedby="file-formats">
+                  Выбрать файл
+                </button>
+                <p id="file-formats" class="file-formats">JPG или PNG · до 50 МБ</p>
+                <p id="file-error" class="error" role="alert"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="result-screen" aria-labelledby="result-title" hidden>
+          <div class="page-head">
+            <h1 id="result-title" tabindex="-1"><span data-gentle>Ваши данные</span><span class="accent" aria-hidden="true">.</span></h1>
+            <p>Изображение и рабочие материалы проекта.</p>
+          </div>
+
+          <div class="results-grid">
+            <div class="card file-summary">
+              <figure class="section-preview">
+                <figcaption>Разрез</figcaption>
+                <button class="preview-open" type="button" aria-label="Увеличить загруженный разрез">
+                  <img id="preview-image" alt="Загруженный геологический разрез">
+                </button>
+              </figure>
+              <div class="file-actions">
+                <span id="file-format" class="file-badge" aria-hidden="true"></span>
+                <div class="file-details">
+                  <p id="file-name" class="file-name"></p>
+                  <p id="file-size" class="file-meta"></p>
+                </div>
+                <button id="replace" class="button secondary" type="button" aria-describedby="replace-note">Загрузить другой файл</button>
+                <p id="replace-note" class="file-meta">Новая загрузка запускает обработку файла.</p>
+                <p id="replace-error" class="error" role="alert"></p>
+              </div>
+            </div>
+
+            <section class="card model-card" aria-label="3D-модель">
+              <figure class="model-preview">
+                <figcaption id="model-preview-label">Пример 3D-модели</figcaption>
+                <img id="result-model-preview" src="./assets/geosurf-3d.jpg" alt="Пример 3D-модели геологического разреза">
+              </figure>
+              <form class="model-form" id="model-form">
+                <p class="processing-note" id="table-status" role="status"></p>
+                <button class="button" type="submit" id="open-model" disabled>Показать 3D-модель</button>
+                <details class="recognition-options">
+                  <summary>Легенда и повтор распознавания</summary>
+                  <p>Если легенда не определилась автоматически, приложите её изображение и повторите обработку.</p>
+                  <label for="model-legend">Легенда JPG или PNG <span>Загрузите файл или используйте каталог сервера</span></label>
+                  <input id="model-legend" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                  <button class="button secondary" type="button" id="recognize-model">Повторить обработку</button>
+                </details>
+                <p class="error" id="model-error" role="alert"></p>
+              </form>
+            </section>
+
+            <section class="card result-panel" aria-labelledby="table-title">
+              <div class="panel-heading">
+                <h2 id="table-title">Данные таблицы</h2>
+                <div class="table-actions">
+                  <button class="button secondary table-expand" type="button" disabled>Развернуть таблицу</button>
+                  <a class="button secondary" id="result-xlsx" aria-disabled="true" download>Скачать XLSX</a>
+                  <a class="button secondary" id="review-xlsx" download hidden>Книга проверки XLSX</a>
+                  <button class="button secondary" id="open-review" type="button" hidden>Замечания</button>
+                </div>
+              </div>
+              <div class="table-wrap table-preview" role="region" aria-labelledby="table-title" tabindex="0">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Скважина</th>
+                      <th scope="col">Устье, м</th>
+                      <th scope="col">Уровень воды, м</th>
+                      <th scope="col">Порода</th>
+                    </tr>
+                  </thead>
+                  <tbody id="result-data">
+                    <tr><td class="empty-table" colspan="4">Данные появятся после обработки изображения.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+          </div>
+        </section>
+
+        <section id="history-screen" aria-labelledby="history-title" hidden>
+          <div class="page-head">
+            <h1 id="history-title" tabindex="-1"><span data-gentle>История</span><span class="accent" aria-hidden="true">.</span></h1>
+            <p>Недавно открытые файлы.</p>
+          </div>
+          <div class="history-card">
+            <p id="history-error" class="error" role="alert"></p>
+            <p id="history-empty">История пока пуста.</p>
+            <ol id="history-list" hidden></ol>
+          </div>
+        </section>
+
+        <section id="example-screen" aria-labelledby="example-title" hidden>
+          <div class="page-head">
+            <h1 id="example-title" tabindex="-1"><span data-gentle>Пример разреза</span><span class="accent" aria-hidden="true">.</span></h1>
+            <p>Разрез_1 и данные из исходной таблицы.</p>
+          </div>
+          <div class="example-layout">
+            <div class="card example-image-card">
+              <figure class="section-preview">
+                <figcaption>Разрез_1</figcaption>
+                <button class="preview-open" type="button" aria-label="Увеличить разрез_1">
+                  <img src="./example-assets/razrez-1.jpg" alt="Геологический разрез Разрез_1">
+                </button>
+              </figure>
+            </div>
+            <section class="card model-card" aria-label="3D-модель примера">
+              <figure class="model-preview">
+                <figcaption>3D-модель</figcaption>
+                <img src="./assets/geosurf-3d.jpg" alt="Объёмная модель разреза Разрез_1 с координатными осями">
+              </figure>
+              <div class="model-card-actions">
+                <a class="button" href="./viewer/example?mode=read">Открыть 3D-модель</a>
+              </div>
+            </section>
+            <section class="card result-panel" aria-labelledby="example-table-title">
+              <div class="panel-heading">
+                <h2 id="example-table-title">Данные таблицы</h2>
+                <div class="table-actions">
+                  <button class="button secondary table-expand" type="button">Развернуть таблицу</button>
+                  <a class="button secondary example-download" href="./example-assets/razrez-1.xlsx" download="Razrez_1.xlsx">Скачать XLSX</a>
+                </div>
+              </div>
+              <p id="example-error" class="error" role="alert" hidden>Файлы примера не найдены.</p>
+              <div class="table-wrap table-preview example-table" role="region" aria-labelledby="example-table-title" tabindex="0">
+                <table id="example-data"></table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <input id="file-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
+        <p id="file-status" class="visually-hidden" role="status"></p>
+      </main>
+    </div>
+
+    <footer class="footer">
+      <span class="footer-brand">GeoSurf</span>
+      <span>Авиахакатон</span>
+    </footer>
+  </div>
+  <dialog class="project-dialog" id="project-image" aria-labelledby="image-title">
+    <div class="panel-heading dialog-heading">
+      <h2 id="image-title">Разрез</h2>
+      <div class="table-actions">
+        <button class="button secondary" type="button" id="image-zoom" aria-pressed="false">Увеличить</button>
+        <form method="dialog"><button class="button secondary" type="submit" aria-label="Закрыть фото">Закрыть</button></form>
+      </div>
+    </div>
+    <div class="image-dialog-view"><img alt="Увеличенный геологический разрез"></div>
+  </dialog>
+  <dialog class="project-dialog" id="project-table" aria-labelledby="full-table-title">
+    <div class="panel-heading dialog-heading">
+      <h2 id="full-table-title">Данные таблицы</h2>
+      <form method="dialog"><button class="button secondary" type="submit" aria-label="Закрыть таблицу">Закрыть</button></form>
+    </div>
+    <div class="table-wrap table-dialog-view" tabindex="0" role="region" aria-labelledby="full-table-title"></div>
+  </dialog>
+  <dialog class="project-dialog" id="project-review" aria-labelledby="review-title">
+    <div class="panel-heading dialog-heading">
+      <h2 id="review-title">Замечания к распознаванию</h2>
+      <form method="dialog"><button class="button secondary" type="submit">Закрыть</button></form>
+    </div>
+    <div class="review-report" tabindex="0" role="region" aria-labelledby="review-title"></div>
+  </dialog>
+</body>
+</html>

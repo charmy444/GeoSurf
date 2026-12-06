@@ -1,0 +1,160 @@
+:root {
+  --viewer-background: var(--background);
+  --viewer-paper: var(--surface);
+  --viewer-ink: var(--ink);
+  --viewer-accent: var(--accent);
+}
+
+html:root {
+  font-size: 18px;
+  background-color: var(--viewer-background);
+  color: var(--viewer-ink);
+}
+
+body.bg-geo-900, body main, #canvas-wrapper {
+  background-color: var(--viewer-background);
+  color: var(--viewer-ink);
+}
+
+body .text-white, body .hover\:text-white:hover {
+  color: var(--viewer-ink);
+}
+
+body .glass-panel {
+  background: var(--surface);
+}
+
+#upload-modal, #json-modal {
+  background-color: #102b467a;
+}
+
+body .well-badge:hover {
+  border-color: var(--viewer-accent);
+}
+
+body .well-badge.active {
+  background-color: var(--viewer-paper) !important;
+  border-color: var(--viewer-accent) !important;
+  box-shadow: 0 0 16px #307caf33;
+}
+
+body .axis-label {
+  text-shadow: 0 0 3px var(--viewer-paper), 0 0 5px var(--viewer-paper);
+}
+
+body input[type="range"] {
+  background: var(--line);
+}
+
+body input[type="range"]::-webkit-slider-thumb {
+  background: var(--viewer-accent);
+  border-color: var(--viewer-paper);
+  box-shadow: 0 0 7px #307caf44;
+}
+
+body input[type="color"]::-webkit-color-swatch {
+  border-color: var(--line);
+}
+
+body ::-webkit-scrollbar-thumb {
+  background: var(--line);
+}
+
+body ::-webkit-scrollbar-thumb:hover {
+  background: var(--viewer-accent);
+}
+
+body > .legacy-header { background: var(--background); height: auto; min-height: 80px; flex-wrap: wrap; padding-block: 8px; }
+.legacy-header > div { min-width: 0; flex-wrap: wrap; }
+.legacy-header > .viewer-toolbar { flex-wrap: nowrap; }
+.legacy-title { font-size: 1.4rem; }
+#right-panel :is([class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"], [class~="text-xs"]) {
+  font-size: .875rem;
+  line-height: 1.35;
+}
+#right-panel #tab-legend :is([class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"], [class~="text-xs"]) {
+  font-size: .75rem;
+}
+#right-panel .truncate { white-space: normal; overflow-wrap: anywhere; }
+.example-inspector-dock {
+  position: absolute;
+  inset: .5rem 0 .75rem auto;
+  z-index: 21;
+  max-width: 100%;
+  pointer-events: none;
+}
+.example-inspector-dock > * { pointer-events: auto; }
+.example-inspector-dock #right-panel {
+  position: relative;
+  inset: auto;
+  width: min(var(--panel-width, 340px), calc(100vw - var(--panel-tab-width)));
+  height: var(--panel-height, 100%);
+  max-height: 100%;
+  padding-bottom: 18px;
+}
+#right-panel [class~="grid-cols-3"]:has(> :is(.pal-btn, .bh-btn, [id^="tab-btn-"])) {
+  display: flex;
+  flex-wrap: wrap;
+}
+#right-panel [class~="grid-cols-3"]:has(> .pal-btn) {
+  flex-wrap: nowrap;
+}
+#right-panel :is(.pal-btn, .bh-btn, [id^="tab-btn-"]) {
+  flex: 1 1 auto;
+  color: var(--muted);
+}
+#right-panel :is(.pal-btn, .bh-btn, [id^="tab-btn-"], button[onclick="resetCustomColors()"]) {
+  min-width: 0;
+  max-width: 100%;
+  padding: .35rem .45rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+#right-panel #tab-legend .pal-btn,
+#right-panel #tab-view .pal-btn {
+  padding-inline: .25rem;
+  font-size: .68rem;
+  overflow-wrap: normal;
+}
+#right-panel :is(.pal-btn, .bh-btn)[class~="font-semibold"],
+#right-panel [id^="tab-btn-"][class~="font-semibold"] {
+  border-color: var(--accent-border);
+  background-color: var(--active);
+  color: var(--accent-ink);
+}
+#right-panel #legend-units-list > div {
+  border-color: var(--line);
+  background-color: var(--soft);
+}
+#right-panel #legend-units-list .text-slate-100 { color: var(--ink); }
+#right-panel #legend-units-list .text-slate-400 { color: var(--muted); }
+#right-panel button[onclick="resetCustomColors()"] {
+  border-color: var(--line);
+  background-color: var(--soft);
+  color: var(--accent-ink);
+}
+#tab-legend > div:first-child { flex-wrap: wrap; gap: .45rem; }
+#tab-legend .border-dashed {
+  height: .55rem;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #12739d 10%, #74d9ee 48%, #1685af 72%);
+}
+body .well-badge { font-size: .875rem; }
+
+.example-header {
+  position: relative;
+  z-index: 30;
+  flex: none;
+  padding-inline: clamp(20px, 3vw, 40px);
+  font: 18px/1.5 var(--site-font);
+}
+.absolute.example-view-controls {
+  inset: .5rem clamp(20px, 3vw, 40px) auto;
+  pointer-events: none;
+}
+.example-view-controls > .glass-panel { pointer-events: auto; }
+.example-heading { margin: 0 0 8px; }
+.example-heading h1 { font-size: clamp(28px, 3.2vw, 49px); }
+.example-heading p { margin-top: 4px; font-size: .9rem; }

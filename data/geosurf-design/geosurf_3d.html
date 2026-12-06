@@ -1,0 +1,2873 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoSurf 3D — Разрез №1 · Приложение 40 (ФГУГП «Урангео»)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            geo: {
+              950: '#070e16',
+              900: '#0b1520',
+              850: '#0f1d2b',
+              800: '#142638',
+              700: '#1d364d',
+              600: '#2a4b68',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1520;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a4b68; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
+
+    .well-badge {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+      white-space: nowrap;
+      z-index: 16;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .well-badge:hover {
+      transform: translate(-50%, -108%) scale(1.04);
+      border-color: rgba(56, 189, 248, 0.75);
+    }
+    .well-badge.active {
+      background-color: rgba(15, 29, 43, 0.96) !important;
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.4);
+      z-index: 24;
+    }
+
+    .axis-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      user-select: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      white-space: nowrap;
+      z-index: 10;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1d364d;
+      height: 5px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #0b1520;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      border: none;
+      padding: 0;
+      background: none;
+      cursor: pointer;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 5px;
+    }
+
+    .glass-panel {
+      background: rgba(15, 29, 43, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen bg-geo-900 text-slate-200 select-none">
+
+  <!-- ==================== TOP HEADER BAR ==================== -->
+  <header class="h-14 shrink-0 bg-geo-850/95 border-b border-slate-700/60 px-3 sm:px-4 flex items-center justify-between gap-2 z-30 backdrop-blur-md">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-teal-400 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+        <svg class="w-5 h-5 text-geo-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M3 21h18M3 12l5-5 4 4 5-5" />
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">GeoSurf <span class="text-sky-400">3D</span></h1>
+          <select id="job-selector" onchange="switchJob(this.value)"
+            class="block max-w-[165px] sm:max-w-xs text-[11px] font-mono bg-geo-900 text-slate-200 border border-slate-700/80 rounded-lg px-2 py-0.5 focus:outline-none focus:border-sky-400 truncate">
+            <option value="razrez-1-app40">Разрез №1 · Приложение 40 (Урангео)</option>
+            <option value="emkerse-app50-top">Прил. 50 · Палеодолина Эмкэрсэ (СЗ–ЮВ)</option>
+            <option value="emkerse-app50-bot">Прил. 50 · Эмкэрсэ-11 / 6 (ЮЗ–СВ)</option>
+            <option value="line-606-app45">Линия 606 · Палеодолина Эмкэрсэ-4</option>
+            <option value="razrez-2-deep-valley">Тест · Глубокая палеодолина (Бухаритинский)</option>
+            <option value="razrez-3-granite-horst">Тест · Гранитный горст (СВ)</option>
+          </select>
+        </div>
+        <p id="header-subtitle" class="text-[10px] text-slate-400 truncate max-w-[180px] sm:max-w-md">
+          ФГУГП «Урангео» · Бурятнедра · М 1:1000 · 13 стратиграфических единиц
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="setCameraPreset('iso')"
+        class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-geo-800 hover:bg-geo-700 text-slate-200 border border-slate-700/70 transition">
+        <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span>Исходный ракурс</span>
+      </button>
+
+      <button onclick="openUploadModal()"
+        class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-geo-950 transition shadow-md shadow-sky-500/20">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12L8 8m4-4l4 4" />
+        </svg>
+        <span class="hidden sm:inline">Загрузить разрез</span>
+      </button>
+
+      <button onclick="openJsonModal()" title="Редактор SectionResult JSON"
+        class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-geo-800 hover:bg-geo-700 text-slate-200 border border-slate-700/70 transition">
+        <span class="font-mono text-sky-400 text-[11px]">{ }</span>
+        <span class="hidden lg:inline">JSON</span>
+      </button>
+
+      <button onclick="exportCSV()" title="Экспорт в CSV / Excel"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-geo-800 hover:bg-geo-700 text-slate-200 border border-slate-700/70 transition">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span class="hidden lg:inline">Экспорт CSV</span>
+      </button>
+
+      <button onclick="toggleRightPanel()" title="Показать/скрыть панель настроек и легенды"
+        class="p-1.5 rounded-lg bg-geo-800 hover:bg-geo-700 text-slate-200 border border-slate-700/70 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 relative overflow-hidden">
+    <div id="canvas-wrapper" class="absolute inset-0 w-full h-full"></div>
+    <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+    <!-- Camera Quick Presets -->
+    <div class="absolute top-3 left-3 z-20 flex flex-col gap-2">
+      <div class="flex items-center gap-1 glass-panel p-1 rounded-xl border border-slate-700/60 shadow-lg w-fit">
+        <button onclick="setCameraPreset('iso')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white bg-geo-700/90 hover:bg-sky-500/20 hover:text-sky-300 transition">3D Блок</button>
+        <button onclick="setCameraPreset('front')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:bg-geo-700/60 hover:text-white transition">Фронт</button>
+        <button onclick="setCameraPreset('top')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:bg-geo-700/60 hover:text-white transition">Сверху</button>
+        <button onclick="setCameraPreset('side')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-300 hover:bg-geo-700/60 hover:text-white transition">Сбоку</button>
+      </div>
+      <!-- Quick Z-Slice Control -->
+      <div class="glass-panel px-2.5 py-1.5 rounded-xl border border-slate-700/60 shadow-lg flex items-center gap-2.5 w-56">
+        <span class="text-[10px] font-semibold text-sky-300 shrink-0">Z-срез</span>
+        <input id="quick-zslice" type="range" min="0" max="100" step="1" value="100" oninput="updateZSlice(this.value)" class="w-full" />
+        <span id="quick-zslice-val" class="text-[10px] font-mono text-slate-300 w-8 text-right shrink-0">100%</span>
+      </div>
+    </div>
+
+    <!-- Floating Cursor Tooltip Card (Layer & Borehole Sector) -->
+    <div id="hover-card"
+      class="hidden fixed z-40 pointer-events-none max-w-[270px] rounded-xl glass-panel border border-sky-400/50 shadow-2xl p-2.5 space-y-1 transition-opacity duration-100">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="hc-swatch" class="w-3 h-3 rounded-sm border border-white/40 shrink-0"></span>
+          <span id="hc-title" class="text-[11px] font-bold text-white truncate"></span>
+        </div>
+        <span id="hc-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-geo-800 text-sky-300 shrink-0"></span>
+      </div>
+      <div id="hc-subtitle" class="hidden text-[10px] font-mono text-sky-200/90"></div>
+      <p id="hc-desc" class="text-[10px] text-slate-300 leading-snug"></p>
+      <div id="hc-meta" class="text-[9px] font-mono text-slate-400 pt-0.5 border-t border-slate-700/60"></div>
+    </div>
+
+    <!-- ==================== RIGHT COLLAPSIBLE PANEL ==================== -->
+    <aside id="right-panel"
+      class="absolute top-3 right-3 bottom-12 w-80 sm:w-[340px] z-20 flex flex-col glass-panel rounded-2xl border border-slate-700/60 shadow-2xl overflow-hidden transition-transform duration-300">
+
+      <!-- Tabs -->
+      <div class="grid grid-cols-3 p-1.5 gap-1 border-b border-slate-700/60 bg-geo-900/50 shrink-0">
+        <button id="tab-btn-legend" onclick="switchRightTab('legend')"
+          class="py-1.5 rounded-lg text-[11px] font-semibold bg-geo-700 text-white shadow-sm transition">
+          Легенда (13)
+        </button>
+        <button id="tab-btn-view" onclick="switchRightTab('view')"
+          class="py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white transition">
+          Вид и цвета
+        </button>
+        <button id="tab-btn-well" onclick="switchRightTab('well')"
+          class="py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white transition">
+          Скважина
+        </button>
+      </div>
+
+      <!-- TAB 1: LEGEND -->
+      <div id="tab-legend" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+        <div class="flex items-center justify-between px-0.5">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-200">Условные обозначения</div>
+            <div class="text-[10px] text-slate-400">Приложение 10 · клик по цвету меняет породу</div>
+          </div>
+          <button onclick="resetCustomColors()"
+            class="text-[10px] font-medium px-2 py-1 rounded-md bg-geo-800 hover:bg-geo-700 text-sky-300 border border-slate-700/70 transition">
+            Сбросить цвета
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1 bg-geo-900/80 p-1 rounded-xl border border-slate-700/60">
+          <button onclick="setColorPalette('realistic')" data-pal="realistic"
+            class="pal-btn py-1 rounded-lg text-[10px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition">Реалистичная</button>
+          <button onclick="setColorPalette('contrast')" data-pal="contrast"
+            class="pal-btn py-1 rounded-lg text-[10px] font-medium text-slate-400 hover:text-white border border-transparent transition">Контрастная</button>
+          <button onclick="setColorPalette('blueprint')" data-pal="blueprint"
+            class="pal-btn py-1 rounded-lg text-[10px] font-medium text-slate-400 hover:text-white border border-transparent transition">Чертёж</button>
+        </div>
+
+        <div id="legend-units-list" class="space-y-1"></div>
+
+        <div class="pt-2 border-t border-slate-700/60 space-y-1.5">
+          <div class="flex items-center justify-between p-1.5 rounded-lg bg-geo-900/60 border border-slate-700/50">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-3 rounded-full bg-red-600/80 border border-red-400/70 shrink-0"></span>
+              <span class="text-[11px] text-slate-200">Рудные тела (уран ≥ 0.01%)</span>
+            </div>
+            <input type="color" id="ore-color-picker" value="#c84638" oninput="updateOreColor(this.value)" class="w-5 h-5" title="Цвет рудных тел" />
+          </div>
+          <div class="flex items-center gap-2.5 p-1.5 rounded-lg bg-geo-900/60 border border-slate-700/50">
+            <span class="w-5 h-0.5 border-t-2 border-dashed border-sky-400 shrink-0"></span>
+            <span class="text-[11px] text-slate-200">Уровень подземных вод (УГВ)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: VIEW & COLOR CONTROLS -->
+      <div id="tab-view" class="hidden flex-1 overflow-y-auto p-3.5 space-y-4">
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Цветовая схема</div>
+          <div class="grid grid-cols-3 gap-1 bg-geo-900/80 p-1 rounded-xl border border-slate-700/60">
+            <button onclick="setColorPalette('realistic')" data-pal="realistic"
+              class="pal-btn py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition">Реалистичная</button>
+            <button onclick="setColorPalette('contrast')" data-pal="contrast"
+              class="pal-btn py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white border border-transparent transition">Контрастная</button>
+            <button onclick="setColorPalette('blueprint')" data-pal="blueprint"
+              class="pal-btn py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white border border-transparent transition">Чертёж</button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Стиль скважин</div>
+          <div class="grid grid-cols-3 gap-1 bg-geo-900/80 p-1 rounded-xl border border-slate-700/60">
+            <button onclick="setBoreholeStyle('full')" data-bh="full"
+              class="bh-btn py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition">Скважины + ГК</button>
+            <button onclick="setBoreholeStyle('axes')" data-bh="axes"
+              class="bh-btn py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white border border-transparent transition">Тонкие оси</button>
+            <button onclick="setBoreholeStyle('hidden')" data-bh="hidden"
+              class="bh-btn py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white border border-transparent transition">Скрыть</button>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-1 border-t border-slate-700/60">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Срез по глубине (Z-срез)</span>
+              <span id="val-zslice" class="font-mono text-sky-300">100%</span>
+            </div>
+            <input id="slider-zslice" type="range" min="0" max="100" step="1" value="100" oninput="updateZSlice(this.value)" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Разнести слои (Explode)</span>
+              <span id="val-explode" class="font-mono text-sky-300">0%</span>
+            </div>
+            <input id="slider-explode" type="range" min="0" max="100" step="1" value="0" oninput="updateExplode(this.value)" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Прозрачность (X-Ray)</span>
+              <span id="val-opacity" class="font-mono text-sky-300">100%</span>
+            </div>
+            <input id="slider-opacity" type="range" min="15" max="100" step="5" value="100" oninput="updateBlockOpacity(this.value)" class="w-full" />
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-slate-700/60">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Слои и детали</div>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-geo-900/70 border border-slate-700/50 cursor-pointer hover:border-sky-500/40 transition">
+            <span class="text-xs text-slate-200">Штриховка по легенде (Урангео)</span>
+            <input id="toggle-hatch" type="checkbox" checked onchange="toggleHatching()" class="accent-sky-400 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-geo-900/70 border border-slate-700/50 cursor-pointer hover:border-sky-500/40 transition">
+            <span class="text-xs text-slate-200">Линии контактов пород</span>
+            <input id="toggle-contacts" type="checkbox" checked onchange="updateVisibility()" class="accent-sky-400 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-geo-900/70 border border-slate-700/50 cursor-pointer hover:border-sky-500/40 transition">
+            <span class="text-xs text-slate-200">Уровень подземных вод (УГВ)</span>
+            <input id="toggle-water" type="checkbox" checked onchange="updateVisibility()" class="accent-sky-400 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-geo-900/70 border border-slate-700/50 cursor-pointer hover:border-sky-500/40 transition">
+            <span class="text-xs text-slate-200">Рудные тела (U ≥ 0.01%)</span>
+            <input id="toggle-ore" type="checkbox" checked onchange="updateVisibility()" class="accent-sky-400 w-4 h-4" />
+          </label>
+        </div>
+      </div>
+
+      <!-- TAB 3: WELL INSPECTOR -->
+      <div id="tab-well" class="hidden flex-1 overflow-y-auto p-3 space-y-3">
+        <div id="well-pills" class="grid grid-cols-3 gap-1.5"></div>
+        <div id="well-passport" class="rounded-xl bg-geo-900/80 border border-slate-700/60 p-3 space-y-2.5"></div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5 px-0.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Стратиграфия скважины</span>
+            <span class="text-[10px] font-mono text-slate-500">Кровля → Подошва</span>
+          </div>
+          <div id="well-stratigraphy-list" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom Hint Bar -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none w-max max-w-[94%]">
+      <div class="px-4 py-1.5 rounded-full glass-panel border border-slate-600/50 text-[11px] text-slate-300 shadow-xl text-center">
+        ЛКМ — вращение · ПКМ — сдвиг · Колесо — зум · Наведите на слой или сектор трубы
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== MODAL: UPLOAD & PIPELINE ==================== -->
+  <div id="upload-modal" class="hidden fixed inset-0 z-50 bg-geo-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-geo-850 border border-slate-700/80 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-700/60 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-white">Загрузка геологического разреза</h2>
+          <p class="text-[11px] text-slate-400">FastAPI POST /api/v1/jobs → OpenCV → OCR → Ollama JSON → Three.js</p>
+        </div>
+        <button onclick="closeUploadModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-geo-700 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-geo-900/90 border border-slate-700/60 gap-2">
+          <span class="text-xs text-slate-300 font-medium shrink-0">Режим:</span>
+          <div class="flex bg-geo-800 rounded-lg p-0.5 border border-slate-700/60">
+            <button id="mode-ollama-btn" onclick="setUploadMode('ollama')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-sky-500/20 text-sky-300">Ollama (напрямую)</button>
+            <button id="mode-api-btn" onclick="setUploadMode('api')" class="px-2.5 py-1 rounded-md text-[11px] text-slate-400 hover:text-white">FastAPI</button>
+            <button id="mode-sim-btn" onclick="setUploadMode('sim')" class="px-2.5 py-1 rounded-md text-[11px] text-slate-400 hover:text-white">Симуляция</button>
+          </div>
+        </div>
+
+        <div id="ollama-config" class="space-y-2.5 p-3 rounded-xl bg-geo-900/80 border border-slate-700/60">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">URL Ollama</label>
+              <input id="ollama-url" type="text" value="http://localhost:11434"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-geo-950 border border-slate-700 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Vision-модель</label>
+              <input id="ollama-model" list="ollama-models-list" value="qwen2.5vl:7b"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-geo-950 border border-slate-700 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-400" />
+              <datalist id="ollama-models-list">
+                <option value="qwen2.5vl:7b"></option>
+                <option value="gemma3:12b"></option>
+                <option value="llama3.2-vision:11b"></option>
+                <option value="minicpm-v:8b"></option>
+              </datalist>
+            </div>
+          </div>
+          <p class="text-[10px] text-slate-400 leading-snug">
+            Отправляет JPG в <span class="font-mono text-sky-300">/api/chat</span> со строгой JSON Schema. Для прямых запросов из браузера запустите Ollama с <span class="font-mono text-amber-300">OLLAMA_ORIGINS="*"</span>.
+          </p>
+        </div>
+
+        <div id="api-config" class="hidden space-y-2 p-3 rounded-xl bg-geo-900/80 border border-slate-700/60">
+          <label class="block text-[10px] uppercase tracking-wider text-slate-400">URL FastAPI бэкенда</label>
+          <input id="api-url" type="text" value="http://localhost:8000"
+            class="w-full px-2.5 py-1.5 rounded-lg bg-geo-950 border border-slate-700 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-400" />
+          <p class="text-[10px] text-slate-400">
+            Выполняет <span class="font-mono text-sky-300">POST /api/v1/jobs</span> → OpenCV → Ollama → <span class="font-mono text-emerald-300">.xlsx</span> + 3D.
+          </p>
+        </div>
+
+        <div onclick="document.getElementById('file-input').click()"
+          class="border-2 border-dashed border-slate-600 hover:border-sky-400 rounded-xl p-5 text-center cursor-pointer transition bg-geo-900/50">
+          <input id="file-input" type="file" accept="image/*" class="hidden" onchange="handleFileSelect(event)" />
+          <img id="upload-preview-img" class="hidden max-h-28 mx-auto mb-2 rounded-lg border border-slate-700 object-contain" alt="Превью разреза" />
+          <svg id="upload-icon-svg" class="w-8 h-8 mx-auto text-sky-400/80 mb-2" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <p id="drop-zone-text" class="text-xs font-medium text-slate-200">Выберите JPG/PNG геологического разреза</p>
+        </div>
+
+        <div id="pipeline-progress" class="hidden space-y-2 p-3.5 rounded-xl bg-geo-900/90 border border-slate-700/60">
+          <div class="flex justify-between text-xs">
+            <span id="pipeline-status-label" class="font-semibold text-sky-300">Запуск...</span>
+            <span id="pipeline-percent" class="font-mono text-slate-400">0%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-geo-700 overflow-hidden">
+            <div id="pipeline-bar" class="h-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div id="pipeline-steps" class="space-y-1 text-[11px] font-mono text-emerald-300 pt-1"></div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-geo-900/60 border-t border-slate-700/60 flex justify-end gap-2">
+        <button onclick="closeUploadModal()" class="px-3.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-geo-700 transition">Отмена</button>
+        <button onclick="runUploadPipeline()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-geo-950 transition">Запустить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LIVE JSON EDITOR ==================== -->
+  <div id="json-modal" class="hidden fixed inset-0 z-50 bg-geo-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl rounded-2xl bg-geo-850 border border-slate-700/80 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-slate-700/60 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-white">SectionResult JSON (Ollama Schema)</h2>
+          <p class="text-[11px] text-slate-400">Структура разреза, скважин и стратиграфических единиц</p>
+        </div>
+        <button onclick="closeJsonModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-geo-700 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-4 flex-1 overflow-hidden flex flex-col">
+        <textarea id="json-editor" spellcheck="false"
+          class="w-full flex-1 min-h-[320px] rounded-xl bg-geo-950 border border-slate-700/80 focus:border-sky-400 focus:outline-none p-3 font-mono text-[11px] text-emerald-300 leading-relaxed select-text"></textarea>
+      </div>
+      <div class="px-5 py-3.5 bg-geo-900/60 border-t border-slate-700/60 flex items-center justify-between">
+        <button onclick="copyJson()" class="text-xs text-sky-400 hover:text-sky-300 font-medium">Копировать JSON</button>
+        <div class="flex gap-2">
+          <button onclick="closeJsonModal()" class="px-3.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-geo-700 transition">Закрыть</button>
+          <button onclick="applyJsonEditor()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-geo-950 transition">Применить к 3D</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-14 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== MAIN APPLICATION SCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. COLOR PALETTES
+    // =========================================================================
+    const PALETTES = {
+      realistic: {
+        surface:         '#6c735e',
+        ore:             '#c84638',
+        basalt_upper:    '#4d4c49',
+        inter_sand:      '#cbb68e',
+        inter_clay:      '#7e7769',
+        basalt_lower:    '#40403f',
+        paleo_clay:      '#888072',
+        paleo_ore_sand:  '#d4c19a',
+        paleo_silt:      '#b8b0a0',
+        paleo_clay_sand: '#a89c86',
+        basal_gley:      '#8fa3a8',
+        basal_oxidized:  '#d4b46a',
+        weathering:      '#b7afa4',
+        diorite:         '#616c69',
+        granite:         '#a69691'
+      },
+      contrast: {
+        surface:         '#5a8a4a',
+        ore:             '#ef4444',
+        basalt_upper:    '#475569',
+        inter_sand:      '#eab308',
+        inter_clay:      '#84cc16',
+        basalt_lower:    '#334155',
+        paleo_clay:      '#a855f7',
+        paleo_ore_sand:  '#f59e0b',
+        paleo_silt:      '#ec4899',
+        paleo_clay_sand: '#f97316',
+        basal_gley:      '#06b6d4',
+        basal_oxidized:  '#facc15',
+        weathering:      '#14b8a6',
+        diorite:         '#3b82f6',
+        granite:         '#f43f5e'
+      },
+      blueprint: {
+        surface:         '#cbd5e1',
+        ore:             '#e11d48',
+        basalt_upper:    '#f1f5f9',
+        inter_sand:      '#faf8f2',
+        inter_clay:      '#e8ece8',
+        basalt_lower:    '#e2e8f0',
+        paleo_clay:      '#eceee9',
+        paleo_ore_sand:  '#f8f5ec',
+        paleo_silt:      '#eef0f2',
+        paleo_clay_sand: '#f3f1eb',
+        basal_gley:      '#d2ecee',
+        basal_oxidized:  '#f9ee99',
+        weathering:      '#e6e9ec',
+        diorite:         '#dde2e7',
+        granite:         '#e9e4e2'
+      }
+    };
+
+    // =========================================================================
+    // 2. GEOLOGICAL UNITS & DATASETS
+    // =========================================================================
+    const WELLS_DATA = [
+      { well_id: "7320", x_percent: 13, z_offset:  0.42, collar_z: 1145.5, water_z: 1131.5, total_depth: 89.5,  ore: null },
+      { well_id: "7351", x_percent: 25, z_offset:  0.18, collar_z: 1149.5, water_z: 1138.5, total_depth: 104.4, ore: null },
+      { well_id: "7321", x_percent: 40, z_offset:  0.52, collar_z: 1154.6, water_z: 1143.6, total_depth: 101.1, ore: { from: 89.25, to: 90.45, thickness: 1.20, grade: 0.015, p_val: 0.0183 } },
+      { well_id: "7350", x_percent: 49, z_offset:  0.12, collar_z: 1158.7, water_z: 1140.7, total_depth: 103.7, ore: { from: 65.65, to: 66.25, thickness: 0.60, grade: 0.008, p_val: 0.0045 } },
+      { well_id: "7322", x_percent: 65, z_offset:  0.68, collar_z: 1161.9, water_z: 1150.9, total_depth: 100.1, ore: { from: 68.15, to: 71.95, thickness: 3.80, grade: 0.010, p_val: 0.0361 } },
+      { well_id: "7323", x_percent: 87, z_offset: -0.36, collar_z: 1167.8, water_z: 1143.3, total_depth: 86.6,  ore: null }
+    ];
+
+    const STRATIGRAPHIC_UNITS = [
+      { id: "basalt_upper",    order: 0, name: "Верхний покров базальтов",               index: "βN",    pattern: "basalt",      desc: "Плотные и крупнопористые, пузыристые" },
+      { id: "inter_sand",      order: 1, name: "Пески дресвянистые и разнозернистые",    index: "N₁",    pattern: "sand_gravel", desc: "Межбазальтовая пачка, фациальный клин" },
+      { id: "inter_clay",      order: 1, name: "Глины с растительными остатками",        index: "N₁",    pattern: "clay_plant",  desc: "Фациальное замещение к СВ" },
+      { id: "basalt_lower",    order: 2, name: "Нижний покров базальтов",                index: "βN",    pattern: "basalt",      desc: "Выклинивающийся покров" },
+      { id: "paleo_clay",      order: 3, name: "Глины и суглинки палеодолины",           index: "N₁dž",  pattern: "clay",        desc: "Левый борт, фациальный переход" },
+      { id: "paleo_ore_sand",  order: 3, name: "Пески разнозернистые рудовмещающие",     index: "N₁dž",  pattern: "sand_gravel", desc: "Вмещают верхнее рудное тело" },
+      { id: "paleo_silt",      order: 4, name: "Алевриты и пески алевритистые",          index: "N₁dž",  pattern: "silt",        desc: "Выдержанная пачка, выклинивание к борту" },
+      { id: "paleo_clay_sand", order: 5, name: "Пески глинистые слабосвязанные",         index: "N₁dž",  pattern: "sand_clay",   desc: "Центральная чаша палеодолины" },
+      { id: "basal_oxidized",  order: 6, name: "Окисленная зона (лимонитизация)",        index: "N₁dž",  pattern: "oxidized",    desc: "Линза в кровле базальных песков" },
+      { id: "basal_gley",      order: 6, name: "Базальные пески оглеенные",              index: "N₁dž",  pattern: "gley",        desc: "Восстановленная зона вдоль дна палеодолины" },
+      { id: "weathering",      order: 7, name: "Кора выветривания фундамента",           index: "ePZ",   pattern: "weathering",  desc: "Дресвяно-глинистая, по породам фундамента" },
+      { id: "diorite",         order: 8, name: "Диориты фундамента",                     index: "γPZ₁v", pattern: "diorite",     desc: "Левый блок фундамента" },
+      { id: "granite",         order: 8, name: "Граниты биотитовые фундамента",          index: "γPZ₁v", pattern: "granite",     desc: "Правый блок фундамента" }
+    ];
+
+    const DEFAULT_FACIES = {
+      basalt2Pinch: [44, 59],
+      siltPinch: [54, 68],
+      claySndLeft: [2, 14],
+      claySndRight: [52, 65],
+      interSplit: [32, 44],
+      paleoSplit: [21, 32],
+      oxRange: [18, 34],
+      baseSplit: [51, 57]
+    };
+
+    const jobsStore = {
+      'razrez-1-app40': {
+        title: 'Разрез №1 · Приложение 40 (Урангео)',
+        scale: '1:1000',
+        baseElev: 1036.0,
+        camera_preset: 'iso',
+        wells: JSON.parse(JSON.stringify(WELLS_DATA)),
+        surfaces: {
+          surface:     [1144.2, 1145.5, 1149.5, 1154.6, 1158.7, 1160.2, 1161.9, 1167.8, 1169.0],
+          baseBasalt1: [1121.0, 1121.5, 1121.5, 1120.5, 1120.0, 1120.5, 1122.0, 1129.0, 1132.5],
+          baseInter:   [1106.0, 1106.0, 1106.5, 1107.0, 1106.5, 1107.5, 1109.5, 1118.0, 1122.0],
+          baseBasalt2: [1095.5, 1094.0, 1093.5, 1094.0, 1096.0, 1099.0, 1103.0, 1112.0, 1117.0],
+          baseUpperPd: [1087.0, 1085.0, 1083.5, 1084.5, 1087.0, 1089.5, 1091.5, 1106.0, 1113.0],
+          baseSilt:    [1079.5, 1076.5, 1074.0, 1075.5, 1079.0, 1083.5, 1089.0, 1105.0, 1112.0],
+          baseClaySnd: [1077.5, 1073.5, 1068.0, 1069.0, 1075.0, 1081.5, 1088.5, 1104.5, 1111.5],
+          baseGley:    [1074.5, 1068.5, 1057.5, 1060.5, 1070.5, 1078.0, 1084.5, 1103.5, 1111.0],
+          baseWeath:   [1069.5, 1063.5, 1052.5, 1055.5, 1065.5, 1072.0, 1076.5, 1096.5, 1104.5]
+        },
+        facies: { ...DEFAULT_FACIES },
+        oreLenses: [
+          { xStart: 44, xEnd: 74, zLeft: 1093.2, zRight: 1091.6, maxThick: 3.8, zSpan: 3.2 },
+          { xStart: 29, xEnd: 47, zLeft: 1065.6, zRight: 1066.2, maxThick: 1.5, zSpan: 2.6 }
+        ],
+        xlsxUrl: null
+      },
+      'emkerse-app50-top': {
+        title: 'Прил. 50 · Палеодолина Эмкэрсэ (СЗ–ЮВ)',
+        scale: '1:25000 / 1:2000',
+        baseElev: 915.0,
+        camera_preset: 'iso',
+        wells: [
+          { well_id: "8532", x_percent: 7,  z_offset:  0.24, collar_z: 1220.8, water_z: 1218.8, total_depth: 68.4,  ore: null },
+          { well_id: "8575", x_percent: 20, z_offset: -0.18, collar_z: 1218.3, water_z: 1211.3, total_depth: 74.7,  ore: null },
+          { well_id: "3825", x_percent: 30, z_offset:  0.38, collar_z: 1217.2, water_z: 1207.0, total_depth: 91.0,  ore: null },
+          { well_id: "3800", x_percent: 54, z_offset:  0.55, collar_z: 1200.4, water_z: 1189.0, total_depth: 183.0, ore: null },
+          { well_id: "401",  x_percent: 61, z_offset: -0.32, collar_z: 1212.0, water_z: 1196.0, total_depth: 181.1, ore: null },
+          { well_id: "3696", x_percent: 80, z_offset:  0.46, collar_z: 1213.4, water_z: 1194.0, total_depth: 246.0, ore: null },
+          { well_id: "4057", x_percent: 93, z_offset: -0.44, collar_z: 1204.0, water_z: 1185.0, total_depth: 281.0, ore: null }
+        ],
+        surfaces: {
+          surface:     [1222.0, 1220.5, 1218.0, 1214.0, 1204.0, 1208.0, 1213.5, 1211.0, 1202.0],
+          baseBasalt1: [1214.0, 1212.0, 1209.0, 1202.0, 1184.0, 1175.0, 1166.0, 1152.0, 1146.0],
+          baseInter:   [1209.0, 1206.0, 1201.0, 1191.0, 1171.0, 1158.0, 1146.0, 1130.0, 1122.0],
+          baseBasalt2: [1206.0, 1201.0, 1194.0, 1181.0, 1159.0, 1145.0, 1131.0, 1110.0, 1100.0],
+          baseUpperPd: [1199.0, 1191.0, 1179.0, 1159.0, 1132.0, 1114.0, 1094.0, 1062.0, 1046.0],
+          baseSilt:    [1192.0, 1181.0, 1166.0, 1142.0, 1110.0, 1089.0, 1066.0, 1028.0, 1008.0],
+          baseClaySnd: [1186.0, 1173.0, 1156.0, 1128.0, 1090.0, 1067.0, 1041.0, 997.0,  974.0],
+          baseGley:    [1178.0, 1162.0, 1143.0, 1112.0, 1068.0, 1041.0, 1012.0, 964.0,  936.0],
+          baseWeath:   [1168.0, 1152.0, 1132.0, 1100.0, 1056.0, 1029.0, 1000.0, 950.0,  922.0]
+        },
+        facies: {
+          basalt2Pinch: [18, 36],
+          siltPinch: [76, 94],
+          claySndLeft: [12, 26],
+          claySndRight: [88, 99],
+          interSplit: [42, 58],
+          paleoSplit: [36, 52],
+          oxRange: [14, 34],
+          baseSplit: [52, 62]
+        },
+        oreLenses: [],
+        xlsxUrl: null
+      },
+      'emkerse-app50-bot': {
+        title: 'Прил. 50 · Эмкэрсэ-11 / 6 (ЮЗ–СВ)',
+        scale: '1:25000 / 1:2000',
+        baseElev: 1055.0,
+        camera_preset: 'iso',
+        wells: [
+          { well_id: "8578", x_percent: 11, z_offset:  0.32, collar_z: 1232.0, water_z: 1225.0, total_depth: 63.2,  ore: { from: 56.85, to: 58.85, thickness: 2.00, grade: 0.015, p_val: 0.0182 } },
+          { well_id: "8562", x_percent: 25, z_offset: -0.22, collar_z: 1215.3, water_z: 1211.3, total_depth: 72.7,  ore: { from: 56.65, to: 57.25, thickness: 0.60, grade: 0.011, p_val: 0.0066 } },
+          { well_id: "8236", x_percent: 42, z_offset:  0.54, collar_z: 1203.2, water_z: 1192.0, total_depth: 120.7, ore: null },
+          { well_id: "8470", x_percent: 58, z_offset: -0.35, collar_z: 1200.5, water_z: 1185.0, total_depth: 135.0, ore: null },
+          { well_id: "8238", x_percent: 72, z_offset:  0.48, collar_z: 1204.0, water_z: 1191.0, total_depth: 102.8, ore: { from: 82.25, to: 96.95, thickness: 14.70, grade: 0.010, p_val: 0.1255 } },
+          { well_id: "8513", x_percent: 88, z_offset: -0.28, collar_z: 1232.0, water_z: 1214.0, total_depth: 102.3, ore: { from: 54.25, to: 82.05, thickness: 27.80, grade: 0.005, p_val: 0.1479 } }
+        ],
+        surfaces: {
+          surface:     [1236.0, 1230.0, 1215.5, 1204.0, 1201.0, 1200.5, 1203.5, 1228.0, 1235.0],
+          baseBasalt1: [1222.0, 1215.0, 1201.0, 1186.0, 1181.0, 1181.0, 1185.0, 1208.0, 1215.0],
+          baseInter:   [1211.0, 1202.0, 1186.0, 1168.0, 1161.0, 1162.0, 1168.0, 1192.0, 1201.0],
+          baseBasalt2: [1205.0, 1196.0, 1178.0, 1158.0, 1150.0, 1152.0, 1159.0, 1185.0, 1195.0],
+          baseUpperPd: [1199.0, 1188.0, 1166.0, 1138.0, 1126.0, 1129.0, 1141.0, 1172.0, 1186.0],
+          baseSilt:    [1193.0, 1181.0, 1156.0, 1120.0, 1105.0, 1109.0, 1125.0, 1161.0, 1179.0],
+          baseClaySnd: [1188.0, 1175.0, 1148.0, 1105.0, 1086.0, 1091.0, 1111.0, 1151.0, 1172.0],
+          baseGley:    [1182.0, 1168.0, 1140.0, 1091.0, 1070.0, 1076.0, 1098.0, 1140.0, 1165.0],
+          baseWeath:   [1174.0, 1160.0, 1131.0, 1082.0, 1062.0, 1068.0, 1089.0, 1131.0, 1156.0]
+        },
+        facies: {
+          basalt2Pinch: [60, 76],
+          siltPinch: [72, 86],
+          claySndLeft: [16, 28],
+          claySndRight: [74, 86],
+          interSplit: [38, 52],
+          paleoSplit: [32, 46],
+          oxRange: [22, 42],
+          baseSplit: [46, 56]
+        },
+        oreLenses: [
+          { xStart: 66, xEnd: 91, zLeft: 1115.0, zRight: 1162.0, maxThick: 12.5, zSpan: 3.4 },
+          { xStart: 64, xEnd: 82, zLeft: 1148.0, zRight: 1174.0, maxThick: 6.5,  zSpan: 2.8 }
+        ],
+        xlsxUrl: null
+      },
+      'line-606-app45': {
+        title: 'Линия 606 · Палеодолина Эмкэрсэ-4',
+        scale: '1:1000',
+        baseElev: 1150.0,
+        camera_preset: 'iso',
+        wells: [
+          { well_id: "8602", x_percent: 16, z_offset:  0.26, collar_z: 1227.6, water_z: 1218.0, total_depth: 44.2, ore: null },
+          { well_id: "8606", x_percent: 42, z_offset:  0.62, collar_z: 1227.0, water_z: 1215.5, total_depth: 65.0, ore: { from: 19.65, to: 42.55, thickness: 22.90, grade: 0.010, p_val: 0.2196 } },
+          { well_id: "8601", x_percent: 66, z_offset: -0.34, collar_z: 1230.0, water_z: 1219.0, total_depth: 38.0, ore: { from: 5.65,  to: 23.85, thickness: 18.20, grade: 0.008, p_val: 0.1525 } },
+          { well_id: "8603", x_percent: 87, z_offset:  0.18, collar_z: 1230.5, water_z: 1221.5, total_depth: 35.0, ore: null }
+        ],
+        surfaces: {
+          surface:     [1228.5, 1227.6, 1227.0, 1227.0, 1228.0, 1229.0, 1230.0, 1230.5, 1231.0],
+          baseBasalt1: [1223.0, 1222.0, 1220.5, 1220.0, 1221.0, 1222.5, 1224.0, 1225.0, 1226.0],
+          baseInter:   [1219.0, 1217.5, 1214.0, 1212.5, 1213.5, 1216.0, 1218.5, 1221.0, 1222.0],
+          baseBasalt2: [1217.0, 1215.0, 1211.0, 1209.0, 1210.0, 1213.5, 1216.5, 1219.5, 1221.0],
+          baseUpperPd: [1214.0, 1209.0, 1198.0, 1191.0, 1193.0, 1201.0, 1208.0, 1214.0, 1216.5],
+          baseSilt:    [1211.0, 1204.0, 1190.0, 1181.0, 1184.0, 1195.0, 1204.0, 1211.5, 1214.5],
+          baseClaySnd: [1209.0, 1201.0, 1184.0, 1174.0, 1178.0, 1191.0, 1201.5, 1210.0, 1213.5],
+          baseGley:    [1206.0, 1197.0, 1176.0, 1165.0, 1170.0, 1186.0, 1198.0, 1207.0, 1211.0],
+          baseWeath:   [1199.0, 1190.0, 1169.0, 1158.0, 1163.0, 1179.0, 1191.0, 1200.0, 1204.0]
+        },
+        facies: {
+          basalt2Pinch: [14, 30],
+          siltPinch: [62, 78],
+          claySndLeft: [18, 30],
+          claySndRight: [58, 70],
+          interSplit: [36, 52],
+          paleoSplit: [26, 40],
+          oxRange: [8, 48],
+          baseSplit: [48, 58]
+        },
+        oreLenses: [
+          { xStart: 24, xEnd: 58, zLeft: 1197.0, zRight: 1199.5, maxThick: 18.0, zSpan: 3.4 },
+          { xStart: 56, xEnd: 78, zLeft: 1212.0, zRight: 1216.0, maxThick: 12.0, zSpan: 3.0 }
+        ],
+        xlsxUrl: null
+      },
+      'razrez-2-deep-valley': {
+        title: 'Тест · Глубокая палеодолина (Бухаритинский)',
+        scale: '1:1000',
+        baseElev: 885.0,
+        camera_preset: 'iso',
+        wells: [
+          { well_id: "8101", x_percent: 10, z_offset:  0.30, collar_z: 1024.0, water_z: 1006.5, total_depth: 94.0,  ore: null },
+          { well_id: "8104", x_percent: 24, z_offset: -0.25, collar_z: 1015.5, water_z: 999.0,  total_depth: 112.5, ore: null },
+          { well_id: "8108", x_percent: 39, z_offset:  0.48, collar_z: 1005.0, water_z: 992.5,  total_depth: 116.0, ore: { from: 82.4, to: 86.2, thickness: 3.80, grade: 0.024, p_val: 0.0912 } },
+          { well_id: "8112", x_percent: 52, z_offset:  0.15, collar_z: 998.5,  water_z: 988.0,  total_depth: 112.0, ore: { from: 79.0, to: 84.5, thickness: 5.50, grade: 0.038, p_val: 0.2090 } },
+          { well_id: "8115", x_percent: 66, z_offset: -0.38, collar_z: 1004.2, water_z: 991.5,  total_depth: 108.4, ore: { from: 76.5, to: 79.1, thickness: 2.60, grade: 0.019, p_val: 0.0494 } },
+          { well_id: "8119", x_percent: 80, z_offset:  0.55, collar_z: 1014.8, water_z: 997.0,  total_depth: 98.0,  ore: null },
+          { well_id: "8124", x_percent: 91, z_offset: -0.20, collar_z: 1022.5, water_z: 1004.0, total_depth: 88.5,  ore: null }
+        ],
+        surfaces: {
+          surface:     [1026.0, 1022.5, 1015.0, 1004.5, 999.0,  999.5,  1004.0, 1020.0, 1025.0],
+          baseBasalt1: [996.0,  992.0,  986.0,  979.0,  976.5,  977.5,  981.5,  992.0,  996.5],
+          baseInter:   [982.0,  978.0,  972.0,  966.0,  964.0,  965.0,  969.0,  980.0,  984.5],
+          baseBasalt2: [971.0,  968.0,  961.5,  955.5,  954.0,  956.0,  961.0,  974.0,  980.0],
+          baseUpperPd: [966.0,  961.0,  950.0,  938.0,  934.0,  936.5,  945.0,  966.0,  975.0],
+          baseSilt:    [963.0,  957.0,  943.0,  928.0,  922.5,  925.5,  936.0,  962.0,  972.5],
+          baseClaySnd: [961.0,  954.0,  937.0,  918.5,  912.0,  916.0,  929.0,  959.0,  971.0],
+          baseGley:    [958.0,  949.0,  929.0,  908.0,  901.0,  905.5,  921.0,  954.0,  968.0],
+          baseWeath:   [950.0,  941.0,  922.0,  901.5,  894.5,  899.0,  914.0,  946.0,  960.0]
+        },
+        facies: {
+          basalt2Pinch: [62, 78],
+          siltPinch: [74, 88],
+          claySndLeft: [10, 22],
+          claySndRight: [70, 82],
+          interSplit: [46, 58],
+          paleoSplit: [26, 38],
+          oxRange: [34, 54],
+          baseSplit: [44, 52]
+        },
+        oreLenses: [
+          { xStart: 34, xEnd: 70, zLeft: 921.5, zRight: 925.5, maxThick: 5.2, zSpan: 4.6 },
+          { xStart: 42, xEnd: 60, zLeft: 907.5, zRight: 909.0, maxThick: 2.6, zSpan: 3.4 }
+        ],
+        xlsxUrl: null
+      },
+      'razrez-3-granite-horst': {
+        title: 'Тест · Гранитный горст (СВ фланг)',
+        scale: '1:500',
+        baseElev: 1110.0,
+        camera_preset: 'iso',
+        wells: [
+          { well_id: "5401", x_percent: 14, z_offset:  0.34, collar_z: 1238.5, water_z: 1221.0, total_depth: 78.0,  ore: null },
+          { well_id: "5405", x_percent: 32, z_offset: -0.40, collar_z: 1242.0, water_z: 1226.5, total_depth: 74.5,  ore: null },
+          { well_id: "5409", x_percent: 51, z_offset:  0.52, collar_z: 1231.0, water_z: 1218.0, total_depth: 96.0,  ore: null },
+          { well_id: "5414", x_percent: 70, z_offset:  0.22, collar_z: 1219.5, water_z: 1209.5, total_depth: 105.0, ore: { from: 68.0, to: 72.4, thickness: 4.40, grade: 0.029, p_val: 0.1276 } },
+          { well_id: "5420", x_percent: 86, z_offset: -0.30, collar_z: 1213.0, water_z: 1204.0, total_depth: 98.5,  ore: { from: 63.5, to: 66.2, thickness: 2.70, grade: 0.016, p_val: 0.0432 } }
+        ],
+        surfaces: {
+          surface:     [1236.0, 1238.5, 1241.5, 1240.0, 1232.0, 1227.0, 1222.0, 1212.5, 1210.0],
+          baseBasalt1: [1218.0, 1220.0, 1222.0, 1219.0, 1209.0, 1202.0, 1196.0, 1188.0, 1186.0],
+          baseInter:   [1211.0, 1213.0, 1214.0, 1208.0, 1196.0, 1187.0, 1180.0, 1173.0, 1172.0],
+          baseBasalt2: [1208.0, 1209.0, 1209.0, 1201.0, 1188.0, 1179.0, 1171.0, 1164.0, 1163.0],
+          baseUpperPd: [1206.0, 1207.0, 1206.0, 1196.0, 1178.0, 1166.0, 1156.0, 1150.0, 1152.0],
+          baseSilt:    [1205.0, 1206.0, 1205.0, 1194.0, 1173.0, 1158.0, 1146.0, 1141.0, 1145.0],
+          baseClaySnd: [1204.5, 1205.5, 1204.5, 1193.0, 1170.0, 1152.0, 1138.0, 1135.0, 1141.0],
+          baseGley:    [1203.0, 1204.0, 1202.5, 1189.0, 1164.0, 1145.0, 1129.0, 1128.0, 1136.0],
+          baseWeath:   [1195.0, 1196.0, 1194.0, 1180.0, 1156.0, 1138.0, 1122.0, 1121.0, 1129.0]
+        },
+        facies: {
+          basalt2Pinch: [28, 46],
+          siltPinch: [15, 32],
+          claySndLeft: [42, 54],
+          claySndRight: [88, 98],
+          interSplit: [52, 66],
+          paleoSplit: [46, 58],
+          oxRange: [58, 76],
+          baseSplit: [36, 44]
+        },
+        oreLenses: [
+          { xStart: 60, xEnd: 92, zLeft: 1150.5, zRight: 1148.0, maxThick: 4.4, zSpan: 4.2 }
+        ],
+        xlsxUrl: null
+      }
+    };
+
+    // =========================================================================
+    // 3. STATE & SPATIAL CONSTANTS
+    // =========================================================================
+    let currentPaletteName = 'realistic';
+    let activeColors = { ...PALETTES.realistic };
+    let selectedWellId = '7321';
+    let boreholeStyle = 'full';
+    let useHatching = true;
+    let explodeFactor = 0;
+    let blockOpacity = 1.0;
+    let zSliceNorm = 100;
+    let hiddenUnits = new Set();
+    let uploadMode = 'ollama';
+    let selectedFile = null;
+    let currentJobId = 'razrez-1-app40';
+    let lastApiBaseUrl = null;
+    let activeFacies = { ...DEFAULT_FACIES };
+    let activeOreLenses = JSON.parse(JSON.stringify(jobsStore['razrez-1-app40'].oreLenses));
+
+    const BLOCK_WIDTH = 34;
+    let blockZMin = -5.0;
+    let blockZMax = 5.0;
+    let BLOCK_DEPTH = 10.0;
+    const GRID_N = 220;
+    let BASE_ELEV = 1036.0;
+    let Y_SCALE = 0.088;
+
+    const X_CTRL = [0, 13, 25, 40, 49, 57, 65, 87, 100];
+    const RAW_SURFACES = {};
+
+    let scene, camera, renderer, controls, raycaster, pointer;
+    let zClipPlane = null;
+    let modelGroup, unitsGroup, capsGroup, contactsGroup, frontContactsGroup, wellsGroup, waterGroup, frontWaterLine, oreGroup, axesGroup;
+    let unitMeshes = [];
+    let capMeshes = [];
+    let oreCapItems = [];
+    let wellClickMeshes = [];
+    let wellSectorMeshes = [];
+    let wellLabelItems = [];
+    let axisLabelItems = [];
+    let hoveredUnitMesh = null;
+    let hoveredSectorMesh = null;
+    let linkedUnitMesh = null;
+    let camAnim = null;
+    let textureCache = {};
+
+    function xPercentToWorld(xp) {
+      return ((xp / 100) - 0.5) * BLOCK_WIDTH;
+    }
+
+    // Maps real plan-view offset (-1..+1) strictly INSIDE the 3D geological block
+    function zOffsetToWorldZ(zOffset) {
+      const zo = Number.isFinite(zOffset) ? Math.max(-1, Math.min(1, zOffset)) : 0;
+      return zo * 3.8;
+    }
+
+    // Dynamically expand the 3D block depth so every borehole sits strictly inside the volume
+    function computeBlockZBounds() {
+      const zVals = WELLS_DATA.map(w => zOffsetToWorldZ(w.z_offset));
+      const minW = zVals.length ? Math.min(...zVals) : -1.5;
+      const maxW = zVals.length ? Math.max(...zVals) : 1.5;
+      const margin = 2.4;
+      let zMin = minW - margin;
+      let zMax = maxW + margin;
+      const minDepth = 10.0;
+      if (zMax - zMin < minDepth) {
+        const center = (zMin + zMax) * 0.5;
+        zMin = center - minDepth * 0.5;
+        zMax = center + minDepth * 0.5;
+      }
+      blockZMin = zMin;
+      blockZMax = zMax;
+      BLOCK_DEPTH = blockZMax - blockZMin;
+    }
+
+    function getCurrentCutZ() {
+      if (zSliceNorm >= 99.5) return blockZMax;
+      const t = zSliceNorm / 100;
+      return blockZMin + 0.15 + t * (BLOCK_DEPTH - 0.15);
+    }
+
+    function applyZClipConstant() {
+      if (!zClipPlane) return;
+      const isSliced = zSliceNorm < 99.5;
+      const cutZ = getCurrentCutZ();
+      zClipPlane.constant = isSliced ? cutZ : blockZMax + 2.0;
+
+      // Keep solid cross-section caps flush with the Z-slice plane so rock layers are never hollow
+      capMeshes.forEach(cap => {
+        cap.position.z = cutZ - 0.002;
+        cap.visible = isSliced && !hiddenUnits.has(cap.userData.unitId);
+      });
+
+      if (frontContactsGroup) {
+        frontContactsGroup.position.z = cutZ + 0.022;
+      }
+      if (frontWaterLine) {
+        frontWaterLine.position.z = cutZ + 0.045;
+      }
+      oreCapItems.forEach(item => {
+        if (!isSliced) {
+          item.group.position.z = blockZMax + 0.045;
+          item.group.visible = true;
+        } else {
+          const inOre = cutZ >= item.zStart && cutZ <= item.zEnd;
+          item.group.position.z = cutZ + 0.026;
+          item.group.visible = inOre;
+        }
+      });
+    }
+
+    function elevToWorldY(elev) {
+      return Math.max(0, (elev - BASE_ELEV) * Y_SCALE);
+    }
+
+    // =========================================================================
+    // 4. SPLINE INTERPOLATION, HORIZON MATH & PROCEDURAL LITHOLOGY TEXTURES
+    // =========================================================================
+    function smoothstep(edge0, edge1, x) {
+      const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function createMonotoneSpline(xs, ys) {
+      const n = xs.length;
+      if (n === 0) return () => 0;
+      if (n === 1) return () => ys[0];
+
+      const dx = [], dy = [], m = [];
+      for (let i = 0; i < n - 1; i++) {
+        dx[i] = Math.max(1e-6, xs[i + 1] - xs[i]);
+        dy[i] = ys[i + 1] - ys[i];
+        m[i] = dy[i] / dx[i];
+      }
+
+      const c1 = new Array(n);
+      c1[0] = m[0];
+      for (let i = 1; i < n - 1; i++) {
+        if (m[i - 1] * m[i] <= 0) {
+          c1[i] = 0;
+        } else {
+          const common = dx[i - 1] + dx[i];
+          c1[i] = (3 * common) / ((common + dx[i]) / m[i - 1] + (common + dx[i - 1]) / m[i]);
+        }
+      }
+      c1[n - 1] = m[n - 2];
+
+      const c2 = new Array(n - 1);
+      const c3 = new Array(n - 1);
+      for (let i = 0; i < n - 1; i++) {
+        const invDx = 1 / dx[i];
+        const common = c1[i] + c1[i + 1] - 2 * m[i];
+        c2[i] = (m[i] - c1[i] - common) * invDx;
+        c3[i] = common * invDx * invDx;
+      }
+
+      return function (x) {
+        if (x <= xs[0]) return ys[0];
+        if (x >= xs[n - 1]) return ys[n - 1];
+        let lo = 0, hi = n - 2;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (x < xs[mid]) hi = mid - 1;
+          else if (x > xs[mid + 1]) lo = mid + 1;
+          else {
+            const diff = x - xs[mid];
+            return ys[mid] + diff * (c1[mid] + diff * (c2[mid] + diff * c3[mid]));
+          }
+        }
+        return ys[n - 1];
+      };
+    }
+
+    function initSurfacesFromJob(job) {
+      BASE_ELEV = typeof job.baseElev === 'number' ? job.baseElev : 1036.0;
+      const surfArr = (job.surfaces && job.surfaces.surface) ? job.surfaces.surface : [BASE_ELEV + 130];
+      const maxSurf = Math.max(...surfArr);
+      const elevSpan = Math.max(60, maxSurf - BASE_ELEV);
+      Y_SCALE = 11.8 / elevSpan;
+
+      const s = job.surfaces;
+      RAW_SURFACES.surface     = createMonotoneSpline(X_CTRL, s.surface);
+      RAW_SURFACES.baseBasalt1 = createMonotoneSpline(X_CTRL, s.baseBasalt1);
+      RAW_SURFACES.baseInter   = createMonotoneSpline(X_CTRL, s.baseInter);
+      RAW_SURFACES.baseBasalt2 = createMonotoneSpline(X_CTRL, s.baseBasalt2);
+      RAW_SURFACES.baseUpperPd = createMonotoneSpline(X_CTRL, s.baseUpperPd);
+      RAW_SURFACES.baseSilt    = createMonotoneSpline(X_CTRL, s.baseSilt);
+      RAW_SURFACES.baseClaySnd = createMonotoneSpline(X_CTRL, s.baseClaySnd);
+      RAW_SURFACES.baseGley    = createMonotoneSpline(X_CTRL, s.baseGley);
+      RAW_SURFACES.baseWeath   = createMonotoneSpline(X_CTRL, s.baseWeath);
+    }
+
+    function evalMasterHorizons(xp) {
+      const f = activeFacies || DEFAULT_FACIES;
+      const s0 = RAW_SURFACES.surface(xp);
+      const s1 = Math.min(s0 - 0.5, RAW_SURFACES.baseBasalt1(xp));
+      const s2 = Math.min(s1 - 0.5, RAW_SURFACES.baseInter(xp));
+
+      const rawB2 = Math.min(s2, RAW_SURFACES.baseBasalt2(xp));
+      const b2Weight = 1.0 - smoothstep(f.basalt2Pinch[0], f.basalt2Pinch[1], xp);
+      const s3 = s2 - (s2 - rawB2) * b2Weight;
+
+      const s4 = Math.min(s3, RAW_SURFACES.baseUpperPd(xp));
+
+      const rawSilt = Math.min(s4, RAW_SURFACES.baseSilt(xp));
+      const siltWeight = 1.0 - smoothstep(f.siltPinch[0], f.siltPinch[1], xp);
+      const s5 = s4 - (s4 - rawSilt) * siltWeight;
+
+      const rawClaySnd = Math.min(s5, RAW_SURFACES.baseClaySnd(xp));
+      const csWeight = smoothstep(f.claySndLeft[0], f.claySndLeft[1], xp) *
+                       (1.0 - smoothstep(f.claySndRight[0], f.claySndRight[1], xp));
+      const s6 = s5 - (s5 - rawClaySnd) * csWeight;
+
+      const s7 = Math.min(s6, RAW_SURFACES.baseGley(xp));
+      const s8 = Math.min(s7, RAW_SURFACES.baseWeath(xp));
+      const s9 = BASE_ELEV;
+
+      const tInter = smoothstep(f.interSplit[0], f.interSplit[1], xp);
+      const yInterSplit = s2 + (s1 - s2) * tInter;
+
+      const tPaleo = smoothstep(f.paleoSplit[0], f.paleoSplit[1], xp);
+      const yPaleoSplit = s4 + (s3 - s4) * tPaleo;
+
+      let oxFrac = 0;
+      if (xp > f.oxRange[0] && xp < f.oxRange[1]) {
+        const u = (xp - f.oxRange[0]) / Math.max(1e-6, f.oxRange[1] - f.oxRange[0]);
+        oxFrac = 0.58 * Math.sin(u * Math.PI);
+      }
+      const yOxBot = s6 - (s6 - s7) * oxFrac;
+
+      const tBase = smoothstep(f.baseSplit[0], f.baseSplit[1], xp);
+      const yBaseSplit = s9 + (s8 - s9) * tBase;
+
+      return { s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, yInterSplit, yPaleoSplit, yOxBot, yBaseSplit };
+    }
+
+    function getUnitBoundsAtX(unitId, xp) {
+      const h = evalMasterHorizons(xp);
+      switch (unitId) {
+        case 'basalt_upper':    return [h.s1, h.s0];
+        case 'inter_sand':      return [h.yInterSplit, h.s1];
+        case 'inter_clay':      return [h.s2, h.yInterSplit];
+        case 'basalt_lower':    return [h.s3, h.s2];
+        case 'paleo_clay':      return [h.yPaleoSplit, h.s3];
+        case 'paleo_ore_sand':  return [h.s4, h.yPaleoSplit];
+        case 'paleo_silt':      return [h.s5, h.s4];
+        case 'paleo_clay_sand': return [h.s6, h.s5];
+        case 'basal_oxidized':  return [h.yOxBot, h.s6];
+        case 'basal_gley':      return [h.s7, h.yOxBot];
+        case 'weathering':      return [h.s8, h.s7];
+        case 'diorite':         return [h.yBaseSplit, h.s8];
+        case 'granite':         return [h.s9, h.yBaseSplit];
+        default:                return [h.s9, h.s9];
+      }
+    }
+
+    function getLithologyTexture(unitId, baseHex, pattern) {
+      const key = `${unitId}_${baseHex}_${useHatching ? 'h' : 's'}_${currentPaletteName}`;
+      if (textureCache[key]) return textureCache[key];
+
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, size, size);
+
+      if (useHatching) {
+        const isDark = new THREE.Color(baseHex).getHSL({ h: 0, s: 0, l: 0 }).l < 0.45;
+        ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.28)';
+        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.25)' : 'rgba(15,23,42,0.32)';
+        ctx.lineWidth = 2.2;
+
+        const step = 64;
+        if (pattern === 'basalt') {
+          for (let y = 16; y < size; y += step) {
+            for (let x = 16; x < size; x += step) {
+              const ox = ((y / step) % 2) * 32;
+              const sx = (x + ox) % size;
+              ctx.beginPath();
+              ctx.moveTo(sx, y + 16);
+              ctx.lineTo(sx, y);
+              ctx.lineTo(sx + 16, y);
+              ctx.stroke();
+            }
+          }
+        } else if (pattern === 'sand_gravel' || pattern === 'gley' || pattern === 'oxidized') {
+          for (let y = 12; y < size; y += 32) {
+            for (let x = 12; x < size; x += 32) {
+              const jx = (x + ((y * 7) % 19)) % size;
+              const jy = (y + ((x * 5) % 13)) % size;
+              if ((x + y) % 64 === 0) {
+                ctx.beginPath();
+                ctx.moveTo(jx, jy - 5);
+                ctx.lineTo(jx + 5, jy + 4);
+                ctx.lineTo(jx - 5, jy + 4);
+                ctx.closePath();
+                ctx.stroke();
+              } else {
+                ctx.beginPath();
+                ctx.arc(jx, jy, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        } else if (pattern === 'clay' || pattern === 'clay_plant') {
+          for (let y = 20; y < size; y += 40) {
+            for (let x = 10; x < size; x += 64) {
+              const ox = ((y / 40) % 2) * 28;
+              const sx = (x + ox) % size;
+              ctx.beginPath();
+              ctx.moveTo(sx, y);
+              ctx.bezierCurveTo(sx + 10, y - 6, sx + 22, y + 6, sx + 32, y);
+              ctx.stroke();
+            }
+          }
+        } else if (pattern === 'silt') {
+          for (let y = 16; y < size; y += 28) {
+            for (let x = 8; x < size; x += 52) {
+              const ox = ((y / 28) % 2) * 24;
+              const sx = (x + ox) % size;
+              ctx.beginPath();
+              ctx.moveTo(sx, y);
+              ctx.lineTo(sx + 22, y);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(sx + 34, y, 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (pattern === 'sand_clay') {
+          for (let y = 18; y < size; y += 36) {
+            for (let x = 12; x < size; x += 48) {
+              ctx.beginPath();
+              ctx.moveTo(x, y);
+              ctx.lineTo(x + 14, y);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(x + 26, y - 3, 2, 0, Math.PI * 2);
+              ctx.arc(x + 34, y + 3, 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (pattern === 'weathering') {
+          for (let y = 16; y < size; y += 48) {
+            for (let x = 16; x < size; x += 48) {
+              const ox = ((y / 48) % 2) * 24;
+              const sx = (x + ox) % size;
+              ctx.beginPath();
+              ctx.moveTo(sx, y - 10);
+              ctx.bezierCurveTo(sx + 8, y - 3, sx - 8, y + 3, sx, y + 10);
+              ctx.stroke();
+            }
+          }
+        } else if (pattern === 'diorite') {
+          for (let y = 24; y < size; y += 56) {
+            for (let x = 24; x < size; x += 56) {
+              const ox = ((y / 56) % 2) * 28;
+              const sx = (x + ox) % size;
+              ctx.beginPath();
+              ctx.moveTo(sx - 7, y - 7); ctx.lineTo(sx + 7, y + 7);
+              ctx.moveTo(sx + 7, y - 7); ctx.lineTo(sx - 7, y + 7);
+              ctx.stroke();
+            }
+          }
+        } else if (pattern === 'granite') {
+          for (let y = 24; y < size; y += 56) {
+            for (let x = 24; x < size; x += 56) {
+              const ox = ((y / 56) % 2) * 28;
+              const sx = (x + ox) % size;
+              ctx.beginPath();
+              ctx.moveTo(sx - 8, y); ctx.lineTo(sx + 8, y);
+              ctx.moveTo(sx, y - 8); ctx.lineTo(sx, y + 8);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.encoding = THREE.sRGBEncoding;
+      if (renderer && renderer.capabilities) {
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      }
+      textureCache[key] = tex;
+      return tex;
+    }
+
+    // =========================================================================
+    // 5. CLEAN NON-OVERLAPPING 3D PRISM BUILDER (SOLID FILL + ZERO Z-FIGHTING)
+    // =========================================================================
+    function createUnitPrismMesh(unit) {
+      const uvScale = 0.24;
+      const zMin = blockZMin;
+      const zMax = blockZMax;
+      const zInset = 0.014;
+      const yInset = 0.008;
+      const eps = 0.012;
+
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      // Dedicated solid cross-section cap geometry (at z = 0) for seamless Z-slicing
+      const capPositions = [];
+      const capUvs = [];
+      const capIndices = [];
+
+      function pushTri(a, b, c, uva, uvb, uvc) {
+        const base = positions.length / 3;
+        positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+        uvs.push(uva[0], uva[1], uvb[0], uvb[1], uvc[0], uvc[1]);
+        indices.push(base, base + 1, base + 2);
+      }
+
+      function pushQuad(p0, p1, p2, p3, uv0, uv1, uv2, uv3) {
+        pushTri(p0, p1, p2, uv0, uv1, uv2);
+        pushTri(p0, p2, p3, uv0, uv2, uv3);
+      }
+
+      function pushCapQuad(p0, p1, p2, p3, uv0, uv1, uv2, uv3) {
+        const base = capPositions.length / 3;
+        capPositions.push(
+          p0[0], p0[1], 0, p1[0], p1[1], 0, p2[0], p2[1], 0,
+          p0[0], p0[1], 0, p2[0], p2[1], 0, p3[0], p3[1], 0
+        );
+        capUvs.push(
+          uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1],
+          uv0[0], uv0[1], uv2[0], uv2[1], uv3[0], uv3[1]
+        );
+        capIndices.push(base, base + 1, base + 2, base + 3, base + 4, base + 5);
+      }
+
+      const samples = [];
+      for (let i = 0; i <= GRID_N; i++) {
+        const xp = (i / GRID_N) * 100;
+        const xw = xPercentToWorld(xp);
+        const [botE, topE] = getUnitBoundsAtX(unit.id, xp);
+        const yb = elevToWorldY(botE);
+        const yt = elevToWorldY(topE);
+        samples.push({ xp, xw, yb, yt, thick: yt - yb });
+      }
+
+      let hasGeo = false;
+      for (let i = 0; i < GRID_N; i++) {
+        const s0 = samples[i];
+        const s1 = samples[i + 1];
+        if (s0.thick < eps && s1.thick < eps) continue;
+        hasGeo = true;
+
+        const x0 = s0.xw, x1 = s1.xw;
+        const yb0 = s0.yb, yt0 = Math.max(s0.yb, s0.yt);
+        const yb1 = s1.yb, yt1 = Math.max(s1.yb, s1.yt);
+
+        const uvBL = [x0 * uvScale, yb0 * uvScale];
+        const uvBR = [x1 * uvScale, yb1 * uvScale];
+        const uvTR = [x1 * uvScale, yt1 * uvScale];
+        const uvTL = [x0 * uvScale, yt0 * uvScale];
+
+        // Front face (+Z)
+        pushQuad(
+          [x0, yb0, zMax], [x1, yb1, zMax], [x1, yt1, zMax], [x0, yt0, zMax],
+          uvBL, uvBR, uvTR, uvTL
+        );
+
+        // Dynamic solid Z-slice cap face (+Z at z = 0)
+        pushCapQuad(
+          [x0, yb0], [x1, yb1], [x1, yt1], [x0, yt0],
+          uvBL, uvBR, uvTR, uvTL
+        );
+
+        // Back face (-Z)
+        pushQuad(
+          [x1, yb1, zMin], [x0, yb0, zMin], [x0, yt0, zMin], [x1, yt1, zMin],
+          uvBR, uvBL, uvTL, uvTR
+        );
+
+        // Top & Bottom faces (micro-inset to prevent Z-fighting on boundaries)
+        const isTopSurface = unit.id === 'basalt_upper';
+        const zF = isTopSurface ? zMax : zMax - zInset;
+        const zB = isTopSurface ? zMin : zMin + zInset;
+        const yTop0 = isTopSurface ? yt0 : Math.max(yb0, yt0 - yInset);
+        const yTop1 = isTopSurface ? yt1 : Math.max(yb1, yt1 - yInset);
+        const yBot0 = Math.min(yt0, yb0 + yInset);
+        const yBot1 = Math.min(yt1, yb1 + yInset);
+
+        pushQuad(
+          [x0, yTop0, zF], [x1, yTop1, zF], [x1, yTop1, zB], [x0, yTop0, zB],
+          [x0 * uvScale, zF * uvScale], [x1 * uvScale, zF * uvScale],
+          [x1 * uvScale, zB * uvScale], [x0 * uvScale, zB * uvScale]
+        );
+
+        pushQuad(
+          [x0, yBot0, zB], [x1, yBot1, zB], [x1, yBot1, zF], [x0, yBot0, zF],
+          [x0 * uvScale, zB * uvScale], [x1 * uvScale, zB * uvScale],
+          [x1 * uvScale, zF * uvScale], [x0 * uvScale, zF * uvScale]
+        );
+      }
+
+      if (!hasGeo) return null;
+
+      // Left & Right End Caps
+      const first = samples[0];
+      if (first.thick >= eps) {
+        pushQuad(
+          [first.xw, first.yb, zMin], [first.xw, first.yb, zMax],
+          [first.xw, first.yt, zMax], [first.xw, first.yt, zMin],
+          [zMin * uvScale, first.yb * uvScale], [zMax * uvScale, first.yb * uvScale],
+          [zMax * uvScale, first.yt * uvScale], [zMin * uvScale, first.yt * uvScale]
+        );
+      }
+      const last = samples[GRID_N];
+      if (last.thick >= eps) {
+        pushQuad(
+          [last.xw, last.yb, zMax], [last.xw, last.yb, zMin],
+          [last.xw, last.yt, zMin], [last.xw, last.yt, zMax],
+          [zMax * uvScale, last.yb * uvScale], [zMin * uvScale, last.yb * uvScale],
+          [zMin * uvScale, last.yt * uvScale], [zMax * uvScale, last.yt * uvScale]
+        );
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.setIndex(indices);
+      geom.computeVertexNormals();
+
+      const tex = getLithologyTexture(unit.id, activeColors[unit.id], unit.pattern);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.84,
+        metalness: 0.04,
+        side: THREE.FrontSide,
+        transparent: blockOpacity < 0.99,
+        opacity: blockOpacity,
+        depthWrite: blockOpacity >= 0.95,
+        clippingPlanes: zClipPlane ? [zClipPlane] : [],
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1
+      });
+
+      const mesh = new THREE.Mesh(geom, mat);
+
+      // Solid cross-section cap mesh (unclipped, slides with Z-slice)
+      const capGeom = new THREE.BufferGeometry();
+      capGeom.setAttribute('position', new THREE.Float32BufferAttribute(capPositions, 3));
+      capGeom.setAttribute('uv', new THREE.Float32BufferAttribute(capUvs, 2));
+      capGeom.setIndex(capIndices);
+      capGeom.computeVertexNormals();
+
+      const capMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.84,
+        metalness: 0.04,
+        side: THREE.FrontSide,
+        transparent: blockOpacity < 0.99,
+        opacity: blockOpacity,
+        depthWrite: blockOpacity >= 0.95,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1
+      });
+
+      const capMesh = new THREE.Mesh(capGeom, capMat);
+      capMesh.visible = false;
+
+      const sharedMeta = {
+        unitId: unit.id,
+        unitName: unit.name,
+        unitIndex: unit.index,
+        unitDesc: unit.desc,
+        order: unit.order
+      };
+      mesh.userData = { ...sharedMeta, capMesh };
+      capMesh.userData = { ...sharedMeta, parentMesh: mesh, isCap: true };
+
+      return { mesh, capMesh };
+    }
+
+    function createContactLinesGroup() {
+      const grp = new THREE.Group();
+      frontContactsGroup = new THREE.Group();
+      const backContactsGroup = new THREE.Group();
+      const zBack = blockZMin - 0.025;
+
+      const solidMat = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.72 });
+      const dashedMat = new THREE.LineDashedMaterial({ color: 0x1e293b, dashSize: 0.35, gapSize: 0.22, transparent: true, opacity: 0.75 });
+
+      function addCurve(fn, xStart, xEnd, isDashed = false) {
+        const ptsF = [];
+        const ptsB = [];
+        const steps = 110;
+        for (let i = 0; i <= steps; i++) {
+          const xp = xStart + (xEnd - xStart) * (i / steps);
+          const xw = xPercentToWorld(xp);
+          const yw = elevToWorldY(fn(xp));
+          ptsF.push(new THREE.Vector3(xw, yw, 0));
+          ptsB.push(new THREE.Vector3(xw, yw, zBack));
+        }
+        const gF = new THREE.BufferGeometry().setFromPoints(ptsF);
+        const gB = new THREE.BufferGeometry().setFromPoints(ptsB);
+        const lF = new THREE.Line(gF, isDashed ? dashedMat : solidMat);
+        const lB = new THREE.Line(gB, isDashed ? dashedMat : solidMat);
+        if (isDashed) {
+          lF.computeLineDistances();
+          lB.computeLineDistances();
+        }
+        frontContactsGroup.add(lF);
+        backContactsGroup.add(lB);
+      }
+
+      addCurve(xp => evalMasterHorizons(xp).s1, 0, 100);
+      addCurve(xp => evalMasterHorizons(xp).s2, 0, 100);
+      addCurve(xp => evalMasterHorizons(xp).s3, 0, activeFacies.basalt2Pinch[1]);
+      addCurve(xp => evalMasterHorizons(xp).s4, 0, 100);
+      addCurve(xp => evalMasterHorizons(xp).s5, 0, activeFacies.siltPinch[1]);
+      addCurve(xp => evalMasterHorizons(xp).s6, activeFacies.claySndLeft[0], activeFacies.claySndRight[1]);
+      addCurve(xp => evalMasterHorizons(xp).s7, 0, 100);
+      addCurve(xp => evalMasterHorizons(xp).s8, 0, 100, true);
+      addCurve(xp => evalMasterHorizons(xp).yInterSplit, activeFacies.interSplit[0], activeFacies.interSplit[1]);
+      addCurve(xp => evalMasterHorizons(xp).yPaleoSplit, activeFacies.paleoSplit[0], activeFacies.paleoSplit[1]);
+      addCurve(xp => evalMasterHorizons(xp).yOxBot, activeFacies.oxRange[0], activeFacies.oxRange[1], true);
+      addCurve(xp => evalMasterHorizons(xp).yBaseSplit, activeFacies.baseSplit[0], activeFacies.baseSplit[1], true);
+
+      frontContactsGroup.position.z = getCurrentCutZ() + 0.022;
+      grp.add(frontContactsGroup, backContactsGroup);
+      return grp;
+    }
+
+    function createOreLensMesh(xStart, xEnd, zCenterFn, maxThickMeters, zSpan) {
+      const grp = new THREE.Group();
+      const segs = 48;
+      const shape = new THREE.Shape();
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const xp = xStart + (xEnd - xStart) * u;
+        const xw = xPercentToWorld(xp);
+        const halfH = (maxThickMeters * 0.5) * Math.sin(u * Math.PI) * Y_SCALE;
+        const yTop = elevToWorldY(zCenterFn(xp)) + halfH;
+        if (i === 0) shape.moveTo(xw, yTop);
+        else shape.lineTo(xw, yTop);
+      }
+      for (let i = segs; i >= 0; i--) {
+        const u = i / segs;
+        const xp = xStart + (xEnd - xStart) * u;
+        const xw = xPercentToWorld(xp);
+        const halfH = (maxThickMeters * 0.5) * Math.sin(u * Math.PI) * Y_SCALE;
+        const yBot = elevToWorldY(zCenterFn(xp)) - halfH;
+        shape.lineTo(xw, yBot);
+      }
+      shape.closePath();
+
+      const clipPlanes = zClipPlane ? [zClipPlane] : [];
+
+      // Center 3D ore body around the mineralized boreholes inside the block
+      const oreWellsInSpan = WELLS_DATA.filter(w => w.ore && w.x_percent >= xStart - 6 && w.x_percent <= xEnd + 6);
+      let zCenter = (blockZMin + blockZMax) * 0.5;
+      if (oreWellsInSpan.length > 0) {
+        const zs = oreWellsInSpan.map(w => zOffsetToWorldZ(w.z_offset));
+        zCenter = zs.reduce((a, b) => a + b, 0) / zs.length;
+      }
+      const effectiveSpan = Math.min(BLOCK_DEPTH - 1.2, Math.max(zSpan || 3.4, BLOCK_DEPTH * 0.58));
+      const zStartBody = Math.max(blockZMin + 0.45, zCenter - effectiveSpan * 0.5);
+      const zEndBody = Math.min(blockZMax - 0.45, zStartBody + effectiveSpan);
+      const actualDepth = Math.max(1.5, zEndBody - zStartBody);
+
+      // Dynamic cross-section cap of the ore body (slides with Z-slice when intersecting the ore lens)
+      const capGroup = new THREE.Group();
+      const frontGeom = new THREE.ShapeGeometry(shape);
+      const frontMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(activeColors.ore),
+        transparent: true,
+        opacity: 0.82,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      });
+      capGroup.add(new THREE.Mesh(frontGeom, frontMat));
+
+      const outlinePts = shape.getPoints(64).map(p => new THREE.Vector3(p.x, p.y, 0.008));
+      outlinePts.push(outlinePts[0].clone());
+      capGroup.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(outlinePts),
+        new THREE.LineBasicMaterial({ color: 0xffd1c9, transparent: true, opacity: 0.9 })
+      ));
+      capGroup.position.z = blockZMax + 0.045;
+      oreCapItems.push({ group: capGroup, zStart: zStartBody, zEnd: zEndBody });
+      grp.add(capGroup);
+
+      // Interior 3D ore body enveloping mineralized boreholes
+      const extrudeGeom = new THREE.ExtrudeGeometry(shape, { depth: actualDepth, bevelEnabled: false });
+      extrudeGeom.translate(0, 0, zStartBody);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(activeColors.ore),
+        emissive: new THREE.Color(activeColors.ore),
+        emissiveIntensity: 0.3,
+        roughness: 0.48,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+        clippingPlanes: clipPlanes
+      });
+      grp.add(new THREE.Mesh(extrudeGeom, bodyMat));
+
+      return grp;
+    }
+
+    function createBoreholeMesh(well) {
+      const grp = new THREE.Group();
+      const xw = xPercentToWorld(well.x_percent);
+      const zPos = zOffsetToWorldZ(well.z_offset);
+      const ySurf = elevToWorldY(RAW_SURFACES.surface(well.x_percent));
+      const yTop = elevToWorldY(well.collar_z);
+      const collarY = Math.max(yTop, ySurf);
+      const wellBotElev = well.collar_z - well.total_depth;
+      const yBot = elevToWorldY(wellBotElev);
+      const height = Math.max(0.4, collarY - yBot);
+      const isActive = well.well_id === selectedWellId;
+
+      if (boreholeStyle === 'hidden') return grp;
+
+      // Subtle collar pad flush on the top surface of the 3D geological block
+      const surfacePad = new THREE.Mesh(
+        new THREE.RingGeometry(0.18, isActive ? 0.44 : 0.34, 24),
+        new THREE.MeshBasicMaterial({ color: isActive ? 0x38bdf8 : 0xe2e8f0, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      surfacePad.rotation.x = -Math.PI / 2;
+      surfacePad.position.set(xw, ySurf + 0.04, zPos);
+      grp.add(surfacePad);
+
+      if (boreholeStyle === 'axes') {
+        const lineMat = new THREE.LineBasicMaterial({ color: isActive ? 0x38bdf8 : 0xe2e8f0 });
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(xw, collarY + 0.45, zPos),
+            new THREE.Vector3(xw, yBot, zPos)
+          ]),
+          lineMat
+        );
+        grp.add(line);
+      } else {
+        const radius = isActive ? 0.18 : 0.145;
+
+        // Build individual cylindrical sectors aligned to exact stratigraphic boundaries
+        const contactElevs = new Set();
+        let sectorsBuilt = 0;
+
+        STRATIGRAPHIC_UNITS.forEach(u => {
+          const [uBot, uTop] = getUnitBoundsAtX(u.id, well.x_percent);
+          const segTop = Math.min(well.collar_z, uTop);
+          const segBot = Math.max(wellBotElev, uBot);
+          if (segTop - segBot < 0.25) return;
+
+          const ySBot = elevToWorldY(segBot);
+          const ySTop = elevToWorldY(segTop);
+          const segH = Math.max(0.06, ySTop - ySBot);
+
+          // Blend sleek metallic casing tint with rock color; full vibrant rock color on hover
+          const rockCol = new THREE.Color(activeColors[u.id]);
+          const baseCol = new THREE.Color(isActive ? '#8ecae6' : '#9aa8b8').lerp(rockCol, 0.45);
+
+          const sectorMat = new THREE.MeshStandardMaterial({
+            color: baseCol,
+            metalness: 0.32,
+            roughness: 0.4,
+            transparent: false,
+            opacity: 1.0
+          });
+          const sectorMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(radius, radius, segH, 16),
+            sectorMat
+          );
+          sectorMesh.position.set(xw, ySBot + segH / 2, zPos);
+          sectorMesh.userData = {
+            wellId: well.well_id,
+            unitId: u.id,
+            unitName: u.name,
+            unitIndex: u.index,
+            unitDesc: u.desc,
+            segTop,
+            segBot,
+            depthFrom: Math.max(0, well.collar_z - segTop),
+            depthTo: Math.max(0, well.collar_z - segBot),
+            baseColorHex: '#' + baseCol.getHexString(),
+            rockColorHex: activeColors[u.id],
+            isOre: false
+          };
+          wellSectorMeshes.push(sectorMesh);
+          wellClickMeshes.push(sectorMesh);
+          grp.add(sectorMesh);
+          sectorsBuilt++;
+
+          if (segBot > wellBotElev + 0.35 && segBot < well.collar_z - 0.35) {
+            contactElevs.add(Math.round(segBot * 10) / 10);
+          }
+          if (segTop > wellBotElev + 0.35 && segTop < well.collar_z - 0.35) {
+            contactElevs.add(Math.round(segTop * 10) / 10);
+          }
+        });
+
+        // Fallback single cylinder if borehole lies outside stratigraphic bounds
+        if (sectorsBuilt === 0) {
+          const fallback = new THREE.Mesh(
+            new THREE.CylinderGeometry(radius, radius, height, 14),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.4, roughness: 0.4 })
+          );
+          fallback.position.set(xw, yBot + height / 2, zPos);
+          fallback.userData = { wellId: well.well_id };
+          wellClickMeshes.push(fallback);
+          grp.add(fallback);
+        }
+
+        // Contact rings strictly at geological layer boundaries
+        const ringMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          emissive: 0x1e293b,
+          emissiveIntensity: 0.25,
+          metalness: 0.65,
+          roughness: 0.3
+        });
+        contactElevs.forEach(elev => {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.032, 0.028, 10, 20), ringMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(xw, elevToWorldY(elev), zPos);
+          grp.add(ring);
+        });
+
+        // Collar metal flange flush on the top surface of the 3D block
+        const flange = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.30, 0.30, 0.14, 18),
+          new THREE.MeshStandardMaterial({
+            color: isActive ? 0x38bdf8 : 0x94a3b8,
+            metalness: 0.65,
+            roughness: 0.28
+          })
+        );
+        flange.position.set(xw, collarY + 0.07, zPos);
+        flange.userData = { wellId: well.well_id };
+        wellClickMeshes.push(flange);
+        grp.add(flange);
+
+        // Gamma-ray (GR) logging curve with anomaly peak on ore interval
+        const grPts = [];
+        const grSteps = 60;
+        for (let i = 0; i <= grSteps; i++) {
+          const depth = (i / grSteps) * well.total_depth;
+          let amp = 0.09 + 0.07 * Math.abs(Math.sin(depth * 0.45 + well.x_percent));
+          if (well.ore && depth >= well.ore.from - 2.5 && depth <= well.ore.to + 2.5) {
+            const mid = (well.ore.from + well.ore.to) * 0.5;
+            const dist = Math.abs(depth - mid) / Math.max(1.2, well.ore.thickness);
+            amp += Math.max(0, 0.72 * Math.exp(-dist * dist * 1.4));
+          }
+          grPts.push(new THREE.Vector3(xw + radius + amp, elevToWorldY(well.collar_z - depth), zPos + 0.03));
+        }
+        const grLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(grPts),
+          new THREE.LineBasicMaterial({ color: well.ore ? 0xf87171 : 0xfbbf24, transparent: true, opacity: 0.92 })
+        );
+        grp.add(grLine);
+      }
+
+      // Highlighted ore interval sleeve (also hoverable)
+      if (well.ore) {
+        const yOreTop = elevToWorldY(well.collar_z - well.ore.from);
+        const yOreBot = elevToWorldY(well.collar_z - well.ore.to);
+        const oreH = Math.max(0.18, yOreTop - yOreBot);
+        const oreMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.22, oreH, 16),
+          new THREE.MeshStandardMaterial({
+            color: new THREE.Color(activeColors.ore),
+            emissive: new THREE.Color(activeColors.ore),
+            emissiveIntensity: 0.45
+          })
+        );
+        oreMesh.position.set(xw, yOreBot + oreH / 2, zPos);
+        oreMesh.userData = {
+          wellId: well.well_id,
+          unitId: null,
+          unitName: 'Урановое оруденение',
+          unitIndex: `U ${well.ore.grade}%`,
+          unitDesc: `Рудный интервал: мощность ${well.ore.thickness} м, м% = ${well.ore.p_val}`,
+          segTop: well.collar_z - well.ore.from,
+          segBot: well.collar_z - well.ore.to,
+          depthFrom: well.ore.from,
+          depthTo: well.ore.to,
+          baseColorHex: activeColors.ore,
+          rockColorHex: activeColors.ore,
+          isOre: true
+        };
+        wellSectorMeshes.push(oreMesh);
+        wellClickMeshes.push(oreMesh);
+        grp.add(oreMesh);
+      }
+
+      // Water level marker
+      const waterDot = new THREE.Mesh(
+        new THREE.ConeGeometry(0.17, 0.28, 4),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      waterDot.rotation.x = Math.PI;
+      waterDot.position.set(xw, elevToWorldY(well.water_z) + 0.14, zPos + 0.18);
+      grp.add(waterDot);
+
+      return grp;
+    }
+
+    // =========================================================================
+    // 6. THREE.JS INITIALIZATION & FULL SCENE BUILD
+    // =========================================================================
+    function initThree() {
+      const container = document.getElementById('canvas-wrapper');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#0b1520');
+      scene.fog = new THREE.Fog('#0b1520', 60, 145);
+
+      camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 300);
+      camera.position.set(-24, 17, 34);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.localClippingEnabled = true;
+      container.appendChild(renderer.domElement);
+
+      zClipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 100);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.maxPolarAngle = Math.PI * 0.49;
+      controls.minDistance = 12;
+      controls.maxDistance = 85;
+      controls.target.set(0, 5.4, 0);
+      controls.update();
+
+      // Lighting
+      scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.92));
+      const dir1 = new THREE.DirectionalLight(0xffffff, 0.68);
+      dir1.position.set(22, 34, 26);
+      scene.add(dir1);
+      const dir2 = new THREE.DirectionalLight(0x93c5fd, 0.32);
+      dir2.position.set(-26, 16, -18);
+      scene.add(dir2);
+
+      // Floor Coordinate Grid
+      const grid = new THREE.GridHelper(64, 32, 0x26435e, 0x16293d);
+      grid.position.y = -0.04;
+      scene.add(grid);
+
+      modelGroup = new THREE.Group();
+      scene.add(modelGroup);
+
+      raycaster = new THREE.Raycaster();
+      pointer = new THREE.Vector2();
+
+      renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('pointerleave', () => { clearHoverHighlights(); hideHoverCard(); });
+      renderer.domElement.addEventListener('click', onCanvasClick);
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function clearGroup(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        const obj = grp.children[0];
+        grp.remove(obj);
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+          else obj.material.dispose();
+        }
+      }
+    }
+
+    function buildFullScene() {
+      clearGroup(modelGroup);
+      computeBlockZBounds();
+
+      unitMeshes = [];
+      capMeshes = [];
+      oreCapItems = [];
+      wellClickMeshes = [];
+      wellSectorMeshes = [];
+      hoveredUnitMesh = null;
+      hoveredSectorMesh = null;
+      linkedUnitMesh = null;
+
+      // 1. 13 Stratigraphic & Facies Units + Solid Z-Slice Caps
+      unitsGroup = new THREE.Group();
+      capsGroup = new THREE.Group();
+      STRATIGRAPHIC_UNITS.forEach(unit => {
+        const res = createUnitPrismMesh(unit);
+        if (res) {
+          res.mesh.visible = !hiddenUnits.has(unit.id);
+          unitMeshes.push(res.mesh);
+          capMeshes.push(res.capMesh);
+          unitsGroup.add(res.mesh);
+          capsGroup.add(res.capMesh);
+        }
+      });
+      modelGroup.add(unitsGroup);
+      modelGroup.add(capsGroup);
+
+      // 2. Contact Lines
+      contactsGroup = createContactLinesGroup();
+      modelGroup.add(contactsGroup);
+
+      // 3. Boreholes (strictly inside the expanded 3D block)
+      wellsGroup = new THREE.Group();
+      WELLS_DATA.forEach(w => wellsGroup.add(createBoreholeMesh(w)));
+
+      // Surface profile trace line on the TOP surface of the 3D block connecting wellheads
+      if (boreholeStyle !== 'hidden' && WELLS_DATA.length > 1) {
+        const tracePts = [];
+        for (let i = 0; i < WELLS_DATA.length - 1; i++) {
+          const w0 = WELLS_DATA[i];
+          const w1 = WELLS_DATA[i + 1];
+          const z0 = zOffsetToWorldZ(w0.z_offset);
+          const z1 = zOffsetToWorldZ(w1.z_offset);
+          const segs = 16;
+          for (let s = 0; s <= segs; s++) {
+            if (i > 0 && s === 0) continue;
+            const t = s / segs;
+            const xp = w0.x_percent + (w1.x_percent - w0.x_percent) * t;
+            const z = z0 + (z1 - z0) * t;
+            const y = elevToWorldY(RAW_SURFACES.surface(xp)) + 0.08;
+            tracePts.push(new THREE.Vector3(xPercentToWorld(xp), y, z));
+          }
+        }
+        const traceLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(tracePts),
+          new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.45, gapSize: 0.25, transparent: true, opacity: 0.85 })
+        );
+        traceLine.computeLineDistances();
+        wellsGroup.add(traceLine);
+      }
+      modelGroup.add(wellsGroup);
+
+      // 4. Groundwater Level (Dashed Curve + Full-Depth Semi-Transparent Ribbon)
+      waterGroup = new THREE.Group();
+      const wXs = WELLS_DATA.map(w => w.x_percent);
+      const wZs = WELLS_DATA.map(w => w.water_z);
+      const waterSpline = createMonotoneSpline(wXs, wZs);
+
+      const waterPts = [];
+      const ribbonPos = [];
+      const ribbonIdx = [];
+      const zF = blockZMax - 0.04;
+      const zB = blockZMin + 0.04;
+      const wSteps = 100;
+
+      for (let i = 0; i <= wSteps; i++) {
+        const xp = (i / wSteps) * 100;
+        const xw = xPercentToWorld(xp);
+        const yw = elevToWorldY(waterSpline(xp));
+        waterPts.push(new THREE.Vector3(xw, yw, 0));
+        ribbonPos.push(xw, yw, zF, xw, yw, zB);
+        if (i < wSteps) {
+          const b = i * 2;
+          ribbonIdx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+        }
+      }
+
+      const clipPlanes = zClipPlane ? [zClipPlane] : [];
+      frontWaterLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(waterPts),
+        new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.45, gapSize: 0.25 })
+      );
+      frontWaterLine.computeLineDistances();
+      frontWaterLine.position.z = getCurrentCutZ() + 0.045;
+      waterGroup.add(frontWaterLine);
+
+      const ribbonGeom = new THREE.BufferGeometry();
+      ribbonGeom.setAttribute('position', new THREE.Float32BufferAttribute(ribbonPos, 3));
+      ribbonGeom.setIndex(ribbonIdx);
+      ribbonGeom.computeVertexNormals();
+      const ribbonMesh = new THREE.Mesh(
+        ribbonGeom,
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.16,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          clippingPlanes: clipPlanes
+        })
+      );
+      waterGroup.add(ribbonMesh);
+      modelGroup.add(waterGroup);
+
+      // 5. Ore Lenses
+      oreGroup = new THREE.Group();
+      (activeOreLenses || []).forEach(lens => {
+        const span = Math.max(1, lens.xEnd - lens.xStart);
+        oreGroup.add(createOreLensMesh(
+          lens.xStart,
+          lens.xEnd,
+          (xp) => {
+            const u = (xp - lens.xStart) / span;
+            return lens.zLeft + (lens.zRight - lens.zLeft) * u + Math.sin(u * Math.PI) * 0.45;
+          },
+          lens.maxThick,
+          lens.zSpan
+        ));
+      });
+      modelGroup.add(oreGroup);
+
+      // 6. Dynamic Z and X Axes
+      axesGroup = new THREE.Group();
+      const leftX = -BLOCK_WIDTH / 2 - 0.9;
+      const axisZ = blockZMax + 0.85;
+      const maxCollarZ = Math.max(...WELLS_DATA.map(w => w.collar_z), BASE_ELEV + 100);
+      axesGroup.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(leftX, 0, axisZ),
+          new THREE.Vector3(leftX, elevToWorldY(maxCollarZ + 5), axisZ)
+        ]),
+        new THREE.LineBasicMaterial({ color: 0xf59e0b })
+      ));
+      axesGroup.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(leftX, 0, axisZ),
+          new THREE.Vector3(BLOCK_WIDTH / 2 + 0.9, 0, axisZ)
+        ]),
+        new THREE.LineBasicMaterial({ color: 0x34d399 })
+      ));
+      modelGroup.add(axesGroup);
+
+      applyZClipConstant();
+      applyExplodePositions();
+      rebuildFloatingLabels();
+    }
+
+    // =========================================================================
+    // 7. FLOATING 2D LABELS (WELL BADGES & AXES)
+    // =========================================================================
+    function rebuildFloatingLabels() {
+      const layer = document.getElementById('labels-layer');
+      layer.innerHTML = '';
+      wellLabelItems = [];
+      axisLabelItems = [];
+
+      if (boreholeStyle !== 'hidden') {
+        WELLS_DATA.forEach(well => {
+          const el = document.createElement('div');
+          const isActive = well.well_id === selectedWellId;
+          el.className = `well-badge px-2 py-0.5 rounded-lg border text-[11px] font-mono font-bold shadow-lg ${
+            isActive
+              ? 'active text-sky-300 border-sky-400'
+              : 'bg-geo-900/85 text-slate-100 border-slate-600/80'
+          }`;
+          el.innerHTML = `<span>${well.well_id}</span>${well.ore ? '<span class="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-red-400 align-middle"></span>' : ''}`;
+          el.onclick = () => selectWell(well.well_id, true);
+          layer.appendChild(el);
+          const ySurf = elevToWorldY(RAW_SURFACES.surface(well.x_percent));
+          const collarY = Math.max(elevToWorldY(well.collar_z), ySurf);
+          wellLabelItems.push({
+            el,
+            pos: new THREE.Vector3(
+              xPercentToWorld(well.x_percent),
+              collarY + 0.72,
+              zOffsetToWorldZ(well.z_offset)
+            )
+          });
+        });
+      }
+
+      const leftX = -BLOCK_WIDTH / 2 - 1.65;
+      const axisZ = blockZMax + 0.85;
+      const maxCollarZ = Math.max(...WELLS_DATA.map(w => w.collar_z), BASE_ELEV + 100);
+      const minTick = Math.ceil((BASE_ELEV + 12) / 10) * 10;
+      const maxTick = Math.round(maxCollarZ);
+      const tickElevs = [
+        minTick,
+        Math.round(minTick + (maxTick - minTick) * 0.36),
+        Math.round(minTick + (maxTick - minTick) * 0.72),
+        maxTick
+      ];
+      tickElevs.forEach(elev => {
+        const el = document.createElement('div');
+        el.className = 'axis-label text-amber-300/90';
+        el.textContent = `${elev} м`;
+        layer.appendChild(el);
+        axisLabelItems.push({ el, pos: new THREE.Vector3(leftX, elevToWorldY(elev), axisZ) });
+      });
+
+      [0, 25, 50, 75, 100].forEach(xp => {
+        const el = document.createElement('div');
+        el.className = 'axis-label text-emerald-300/85';
+        el.textContent = `${xp}%`;
+        layer.appendChild(el);
+        axisLabelItems.push({ el, pos: new THREE.Vector3(xPercentToWorld(xp), -0.45, axisZ + 0.25) });
+      });
+    }
+
+    function updateProjectedLabels() {
+      if (!renderer || !camera) return;
+      const w = renderer.domElement.clientWidth;
+      const h = renderer.domElement.clientHeight;
+      const tmp = new THREE.Vector3();
+
+      const projectList = (list) => {
+        for (let i = 0; i < list.length; i++) {
+          const item = list[i];
+          tmp.copy(item.pos).project(camera);
+          if (tmp.z > 1) {
+            item.el.style.display = 'none';
+          } else {
+            item.el.style.display = 'block';
+            item.el.style.left = `${(tmp.x * 0.5 + 0.5) * w}px`;
+            item.el.style.top = `${(-tmp.y * 0.5 + 0.5) * h}px`;
+          }
+        }
+      };
+      projectList(wellLabelItems);
+      projectList(axisLabelItems);
+    }
+
+    // =========================================================================
+    // 8. INTERACTION, RAYCASTING & CAMERA PRESETS
+    // =========================================================================
+    function setUnitEmissive(mesh, hex, intensity) {
+      if (!mesh) return;
+      mesh.material.emissive.set(hex);
+      mesh.material.emissiveIntensity = intensity;
+      if (mesh.userData && mesh.userData.capMesh) {
+        mesh.userData.capMesh.material.emissive.set(hex);
+        mesh.userData.capMesh.material.emissiveIntensity = intensity;
+      }
+    }
+
+    function clearHoverHighlights() {
+      if (hoveredUnitMesh) {
+        setUnitEmissive(hoveredUnitMesh, '#000000', 0);
+        hoveredUnitMesh = null;
+      }
+      if (linkedUnitMesh) {
+        setUnitEmissive(linkedUnitMesh, '#000000', 0);
+        linkedUnitMesh = null;
+      }
+      if (hoveredSectorMesh) {
+        const ud = hoveredSectorMesh.userData;
+        hoveredSectorMesh.material.color.set(ud.baseColorHex);
+        hoveredSectorMesh.material.emissive.set(ud.isOre ? ud.rockColorHex : '#000000');
+        hoveredSectorMesh.material.emissiveIntensity = ud.isOre ? 0.45 : 0;
+        hoveredSectorMesh.scale.set(1, 1, 1);
+        hoveredSectorMesh = null;
+      }
+    }
+
+    function showHoverCard(clientX, clientY, { swatch, title, badge, subtitle, desc, meta }) {
+      const card = document.getElementById('hover-card');
+      document.getElementById('hc-swatch').style.backgroundColor = swatch;
+      document.getElementById('hc-title').textContent = title;
+      document.getElementById('hc-badge').textContent = badge || '';
+      const subEl = document.getElementById('hc-subtitle');
+      if (subtitle) {
+        subEl.textContent = subtitle;
+        subEl.classList.remove('hidden');
+      } else {
+        subEl.classList.add('hidden');
+      }
+      document.getElementById('hc-desc').textContent = desc || '';
+      document.getElementById('hc-meta').textContent = meta || '';
+      card.classList.remove('hidden');
+
+      const pad = 16;
+      const cw = card.offsetWidth || 250;
+      const ch = card.offsetHeight || 95;
+      let left = clientX + pad;
+      let top = clientY + pad;
+      if (left + cw > window.innerWidth - 12) left = clientX - cw - pad;
+      if (top + ch > window.innerHeight - 12) top = clientY - ch - pad;
+      card.style.left = `${Math.max(8, left)}px`;
+      card.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function hideHoverCard() {
+      document.getElementById('hover-card').classList.add('hidden');
+    }
+
+    function onPointerMove(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      clearHoverHighlights();
+
+      // 1. Check borehole cylindrical sectors first
+      const sectorHits = raycaster.intersectObjects(wellSectorMeshes, false);
+      if (sectorHits.length > 0) {
+        const mesh = sectorHits[0].object;
+        const ud = mesh.userData;
+        hoveredSectorMesh = mesh;
+
+        mesh.material.color.set(ud.rockColorHex);
+        mesh.material.emissive.set(ud.rockColorHex);
+        mesh.material.emissiveIntensity = 0.55;
+        mesh.scale.set(1.25, 1.0, 1.25);
+
+        if (ud.unitId) {
+          const match = unitMeshes.find(m => m.userData.unitId === ud.unitId && m.visible);
+          if (match) {
+            linkedUnitMesh = match;
+            setUnitEmissive(match, ud.rockColorHex, 0.22);
+          }
+        }
+
+        renderer.domElement.style.cursor = 'pointer';
+        showHoverCard(e.clientX, e.clientY, {
+          swatch: ud.rockColorHex,
+          title: ud.unitName,
+          badge: ud.unitIndex,
+          subtitle: `Скважина № ${ud.wellId} · сектор трубы`,
+          desc: ud.unitDesc,
+          meta: `Глубина: ${ud.depthFrom.toFixed(1)}–${ud.depthTo.toFixed(1)} м · Абс: ${ud.segTop.toFixed(1)}→${ud.segBot.toFixed(1)} м`
+        });
+        return;
+      }
+
+      // 2. Check geological rock layers & solid Z-slice caps
+      const pickableLayers = [
+        ...capMeshes.filter(m => m.visible),
+        ...unitMeshes.filter(m => m.visible)
+      ];
+      const unitHits = raycaster.intersectObjects(pickableLayers, false)
+        .filter(hit => hit.object.userData.isCap || !zClipPlane || zClipPlane.distanceToPoint(hit.point) >= -0.05);
+      if (unitHits.length > 0) {
+        const hit = unitHits[0];
+        const rawMesh = hit.object;
+        const mesh = rawMesh.userData.isCap ? rawMesh.userData.parentMesh : rawMesh;
+        const u = mesh.userData;
+        hoveredUnitMesh = mesh;
+
+        setUnitEmissive(mesh, activeColors[u.unitId], 0.26);
+
+        const approxElev = BASE_ELEV + hit.point.y / Y_SCALE;
+        const approxXp = Math.max(0, Math.min(100, ((hit.point.x / BLOCK_WIDTH) + 0.5) * 100));
+        const [botE, topE] = getUnitBoundsAtX(u.unitId, approxXp);
+
+        renderer.domElement.style.cursor = 'pointer';
+        showHoverCard(e.clientX, e.clientY, {
+          swatch: activeColors[u.unitId],
+          title: u.unitName,
+          badge: u.unitIndex,
+          subtitle: null,
+          desc: u.unitDesc,
+          meta: `Отметка: ${approxElev.toFixed(1)} м · Мощность здесь: ${(topE - botE).toFixed(1)} м`
+        });
+        return;
+      }
+
+      renderer.domElement.style.cursor = 'grab';
+      hideHoverCard();
+    }
+
+    function onCanvasClick(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const wellHits = raycaster.intersectObjects(wellClickMeshes, false);
+      if (wellHits.length > 0) {
+        selectWell(wellHits[0].object.userData.wellId, true);
+      }
+    }
+
+    function animateCameraTo(targetPos, targetLookAt) {
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: targetPos.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: targetLookAt.clone(),
+        startTime: performance.now(),
+        duration: 550
+      };
+    }
+
+    function setCameraPreset(preset) {
+      const midY = 5.4;
+      const midZ = (blockZMin + blockZMax) * 0.5;
+      if (preset === 'iso')   animateCameraTo(new THREE.Vector3(-24, 17, midZ + 34), new THREE.Vector3(0, midY, midZ));
+      if (preset === 'front') animateCameraTo(new THREE.Vector3(0, midY + 1.0, midZ + 38), new THREE.Vector3(0, midY, midZ));
+      if (preset === 'top')   animateCameraTo(new THREE.Vector3(0, 44, midZ + 0.1), new THREE.Vector3(0, midY, midZ));
+      if (preset === 'side')  animateCameraTo(new THREE.Vector3(38, midY + 3.0, midZ + 8), new THREE.Vector3(0, midY, midZ));
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('canvas-wrapper');
+      if (!container || !renderer || !camera) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (camAnim) {
+        const t = Math.min(1, (performance.now() - camAnim.startTime) / camAnim.duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        if (t >= 1) camAnim = null;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+      updateProjectedLabels();
+    }
+
+    // =========================================================================
+    // 9. UI CONTROLS: PALETTES, EXPLODE, OPACITY, VISIBILITY, LEGEND, INSPECTOR
+    // =========================================================================
+    function applyExplodePositions() {
+      unitMeshes.forEach(mesh => {
+        const order = mesh.userData.order || 0;
+        const yOff = (8 - order) * explodeFactor * 0.85;
+        mesh.position.y = yOff;
+        if (mesh.userData.capMesh) mesh.userData.capMesh.position.y = yOff;
+      });
+      updateVisibility();
+    }
+
+    function updateExplode(val) {
+      explodeFactor = Number(val) / 100;
+      document.getElementById('val-explode').textContent = `${val}%`;
+      applyExplodePositions();
+    }
+
+    function updateZSlice(val) {
+      zSliceNorm = Number(val);
+      const qSlider = document.getElementById('quick-zslice');
+      const pSlider = document.getElementById('slider-zslice');
+      if (qSlider) qSlider.value = val;
+      if (pSlider) pSlider.value = val;
+      const qVal = document.getElementById('quick-zslice-val');
+      const pVal = document.getElementById('val-zslice');
+      if (qVal) qVal.textContent = `${val}%`;
+      if (pVal) pVal.textContent = `${val}%`;
+      applyZClipConstant();
+    }
+
+    function updateBlockOpacity(val) {
+      blockOpacity = Number(val) / 100;
+      document.getElementById('val-opacity').textContent = `${val}%`;
+      [...unitMeshes, ...capMeshes].forEach(mesh => {
+        mesh.material.transparent = blockOpacity < 0.99;
+        mesh.material.opacity = blockOpacity;
+        mesh.material.depthWrite = blockOpacity >= 0.95;
+        mesh.material.needsUpdate = true;
+      });
+    }
+
+    function toggleHatching() {
+      useHatching = document.getElementById('toggle-hatch').checked;
+      textureCache = {};
+      buildFullScene();
+    }
+
+    function updateVisibility() {
+      if (contactsGroup) contactsGroup.visible = document.getElementById('toggle-contacts').checked && explodeFactor < 0.02;
+      if (waterGroup) waterGroup.visible = explodeFactor === 0 && document.getElementById('toggle-water').checked;
+      if (oreGroup) oreGroup.visible = explodeFactor === 0 && document.getElementById('toggle-ore').checked;
+    }
+
+    function setColorPalette(palName) {
+      if (!PALETTES[palName]) return;
+      currentPaletteName = palName;
+      activeColors = { ...PALETTES[palName] };
+      document.getElementById('ore-color-picker').value = activeColors.ore;
+      document.querySelectorAll('.pal-btn').forEach(btn => {
+        const active = btn.dataset.pal === palName;
+        btn.className = active
+          ? 'pal-btn py-1 rounded-lg text-[10px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition'
+          : 'pal-btn py-1 rounded-lg text-[10px] font-medium text-slate-400 hover:text-white border border-transparent transition';
+      });
+      textureCache = {};
+      buildFullScene();
+      renderLegend();
+      renderWellInspector();
+    }
+
+    function resetCustomColors() {
+      setColorPalette(currentPaletteName);
+      showToast('Цвета пород сброшены к палитре');
+    }
+
+    function updateUnitColor(unitId, hex) {
+      activeColors[unitId] = hex;
+      textureCache = {};
+      const mesh = unitMeshes.find(m => m.userData.unitId === unitId);
+      const unit = STRATIGRAPHIC_UNITS.find(u => u.id === unitId);
+      if (mesh && unit) {
+        const tex = getLithologyTexture(unit.id, hex, unit.pattern);
+        mesh.material.map = tex;
+        mesh.material.needsUpdate = true;
+        if (mesh.userData.capMesh) {
+          mesh.userData.capMesh.material.map = tex;
+          mesh.userData.capMesh.material.needsUpdate = true;
+        }
+      }
+      buildFullScene();
+      renderWellInspector();
+    }
+
+    function updateOreColor(hex) {
+      activeColors.ore = hex;
+      buildFullScene();
+    }
+
+    function toggleUnitVisibility(unitId) {
+      if (hiddenUnits.has(unitId)) hiddenUnits.delete(unitId);
+      else hiddenUnits.add(unitId);
+      const mesh = unitMeshes.find(m => m.userData.unitId === unitId);
+      if (mesh) {
+        mesh.visible = !hiddenUnits.has(unitId);
+        if (mesh.userData.capMesh) {
+          mesh.userData.capMesh.visible = (zSliceNorm < 99.5) && !hiddenUnits.has(unitId);
+        }
+      }
+      renderLegend();
+    }
+
+    function setBoreholeStyle(style) {
+      boreholeStyle = style;
+      document.querySelectorAll('.bh-btn').forEach(btn => {
+        const active = btn.dataset.bh === style;
+        btn.className = active
+          ? 'bh-btn py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/40 transition'
+          : 'bh-btn py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white border border-transparent transition';
+      });
+      buildFullScene();
+    }
+
+    function switchRightTab(tab) {
+      ['legend', 'view', 'well'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.className = t === tab
+          ? 'py-1.5 rounded-lg text-[11px] font-semibold bg-geo-700 text-white shadow-sm transition'
+          : 'py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white transition';
+      });
+    }
+
+    function toggleRightPanel() {
+      document.getElementById('right-panel').classList.toggle('translate-x-[115%]');
+    }
+
+    function renderLegend() {
+      const container = document.getElementById('legend-units-list');
+      container.innerHTML = '';
+      STRATIGRAPHIC_UNITS.forEach(u => {
+        const isHidden = hiddenUnits.has(u.id);
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 p-1.5 rounded-lg border transition ${
+          isHidden ? 'bg-geo-950/40 border-slate-800/60 opacity-45' : 'bg-geo-900/70 border-slate-700/50 hover:border-sky-500/40'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <input type="color" value="${activeColors[u.id]}" oninput="updateUnitColor('${u.id}', this.value)" class="w-5 h-5 shrink-0" title="Изменить цвет породы" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-medium text-slate-100 truncate">${u.name}</span>
+                <span class="text-[9px] font-mono px-1 rounded bg-geo-800 text-sky-300 shrink-0">${u.index}</span>
+              </div>
+            </div>
+          </div>
+          <button onclick="toggleUnitVisibility('${u.id}')" title="${isHidden ? 'Показать слой' : 'Скрыть слой'}"
+            class="p-1 rounded-md text-slate-400 hover:text-white hover:bg-geo-700 transition shrink-0 text-xs">
+            ${isHidden ? '○' : '●'}
+          </button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function selectWell(wellId, focusTab = false) {
+      selectedWellId = wellId;
+      buildFullScene();
+      renderWellInspector();
+      if (focusTab) switchRightTab('well');
+    }
+
+    function renderWellInspector() {
+      const pills = document.getElementById('well-pills');
+      pills.innerHTML = '';
+      WELLS_DATA.forEach(w => {
+        const active = w.well_id === selectedWellId;
+        const btn = document.createElement('button');
+        btn.className = `py-1.5 px-2 rounded-lg text-xs font-mono font-semibold border transition flex items-center justify-center gap-1 ${
+          active ? 'bg-sky-500/20 text-sky-300 border-sky-400/60' : 'bg-geo-900/70 text-slate-300 border-slate-700/60 hover:border-slate-500'
+        }`;
+        btn.innerHTML = `<span>${w.well_id}</span>${w.ore ? '<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>' : ''}`;
+        btn.onclick = () => selectWell(w.well_id, false);
+        pills.appendChild(btn);
+      });
+
+      const well = WELLS_DATA.find(w => w.well_id === selectedWellId) || WELLS_DATA[0];
+      if (!well) return;
+
+      const passport = document.getElementById('well-passport');
+      const waterDepth = (well.collar_z - well.water_z).toFixed(1);
+      const bottomZ = (well.collar_z - well.total_depth).toFixed(1);
+      passport.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-white font-mono">Скважина № ${well.well_id}</div>
+            <div class="text-[10px] text-slate-400">Позиция X: ${well.x_percent}% · Смещение Z: ${(well.z_offset ?? 0).toFixed(2)}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-mono ${well.ore ? 'bg-red-500/20 text-red-300 border border-red-500/40' : 'bg-geo-800 text-slate-400'}">
+            ${well.ore ? 'РУДНАЯ' : 'БЕЗРУДНАЯ'}
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <div class="p-2 rounded-lg bg-geo-950/70 border border-slate-800">
+            <div class="text-[9px] text-slate-400">Отметка устья</div>
+            <div class="font-mono font-semibold text-white">${well.collar_z.toFixed(1)} м</div>
+          </div>
+          <div class="p-2 rounded-lg bg-geo-950/70 border border-slate-800">
+            <div class="text-[9px] text-slate-400">УГВ (глубина ${waterDepth} м)</div>
+            <div class="font-mono font-semibold text-sky-300">${well.water_z.toFixed(1)} м</div>
+          </div>
+          <div class="p-2 rounded-lg bg-geo-950/70 border border-slate-800">
+            <div class="text-[9px] text-slate-400">Глубина забоя</div>
+            <div class="font-mono font-semibold text-slate-200">${well.total_depth.toFixed(1)} м</div>
+          </div>
+          <div class="p-2 rounded-lg bg-geo-950/70 border border-slate-800">
+            <div class="text-[9px] text-slate-400">Абс. отметка забоя</div>
+            <div class="font-mono font-semibold text-slate-200">${bottomZ} м</div>
+          </div>
+        </div>
+        ${well.ore ? `
+          <div class="p-2 rounded-lg bg-red-950/40 border border-red-500/40 text-[10px] font-mono text-red-200">
+            Урановый интервал: <b>${well.ore.from}–${well.ore.to} м</b> (m=${well.ore.thickness} м, U=${well.ore.grade}%)
+          </div>
+        ` : ''}
+      `;
+
+      const list = document.getElementById('well-stratigraphy-list');
+      list.innerHTML = '';
+      STRATIGRAPHIC_UNITS.forEach(u => {
+        const [bot, top] = getUnitBoundsAtX(u.id, well.x_percent);
+        if (top - bot < 0.25) return;
+        const item = document.createElement('div');
+        item.className = 'flex items-center justify-between gap-2 p-2 rounded-lg bg-geo-900/70 border border-slate-800 text-[11px]';
+        item.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-3 h-3 rounded-sm shrink-0 border border-white/20" style="background:${activeColors[u.id]}"></span>
+            <span class="truncate text-slate-200">${u.name}</span>
+          </div>
+          <span class="font-mono text-[10px] text-slate-400 shrink-0">${top.toFixed(1)}→${bot.toFixed(1)}</span>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    // =========================================================================
+    // 10. JOB SWITCHING, OLLAMA / FASTAPI PIPELINE, JSON EDITOR & EXPORT
+    // =========================================================================
+    function applySectionResult(result, jobId = null, registerInSelector = true) {
+      if (!result || !Array.isArray(result.wells) || result.wells.length === 0) {
+        showToast('Некорректный SectionResult: отсутствует список скважин');
+        return;
+      }
+
+      const normalizedWells = result.wells
+        .map((w, idx) => ({
+          well_id: String(w.well_id || `W-${idx + 1}`),
+          x_percent: Number(w.x_percent ?? ((idx + 1) / (result.wells.length + 1)) * 100),
+          z_offset: Number.isFinite(Number(w.z_offset)) ? Number(w.z_offset) : ((idx % 2 === 0 ? 1 : -1) * (0.2 + ((idx * 17) % 5) * 0.12)),
+          collar_z: Number(w.collar_z ?? 1150),
+          water_z: Number(w.water_z ?? 1135),
+          total_depth: Number(w.total_depth ?? 95),
+          ore: w.ore ? {
+            from: Number(w.ore.from),
+            to: Number(w.ore.to),
+            thickness: Number(w.ore.thickness || (w.ore.to - w.ore.from)),
+            grade: Number(w.ore.grade || 0.01),
+            p_val: Number(w.ore.p_val || 0)
+          } : null
+        }))
+        .sort((a, b) => a.x_percent - b.x_percent);
+
+      WELLS_DATA.length = 0;
+      normalizedWells.forEach(w => WELLS_DATA.push(w));
+      selectedWellId = WELLS_DATA[0].well_id;
+
+      if (result.surfaces && typeof result.baseElev === 'number') {
+        initSurfacesFromJob(result);
+        activeFacies = { ...DEFAULT_FACIES, ...(result.facies || {}) };
+        activeOreLenses = Array.isArray(result.oreLenses) ? JSON.parse(JSON.stringify(result.oreLenses)) : [];
+      } else {
+        const avgCollar = WELLS_DATA.reduce((s, w) => s + w.collar_z, 0) / WELLS_DATA.length;
+        const zShift = avgCollar - 1156.3;
+        BASE_ELEV = 1036.0 + zShift;
+        Y_SCALE = 0.088;
+
+        const xs = WELLS_DATA.map(w => w.x_percent);
+        const zs = WELLS_DATA.map(w => w.collar_z);
+        RAW_SURFACES.surface     = createMonotoneSpline(xs, zs);
+        RAW_SURFACES.baseBasalt1 = createMonotoneSpline(X_CTRL, [1121.0, 1121.5, 1121.5, 1120.5, 1120.0, 1120.5, 1122.0, 1129.0, 1132.5].map(v => v + zShift));
+        RAW_SURFACES.baseInter   = createMonotoneSpline(X_CTRL, [1106.0, 1106.0, 1106.5, 1107.0, 1106.5, 1107.5, 1109.5, 1118.0, 1122.0].map(v => v + zShift));
+        RAW_SURFACES.baseBasalt2 = createMonotoneSpline(X_CTRL, [1095.5, 1094.0, 1093.5, 1094.0, 1096.0, 1099.0, 1103.0, 1112.0, 1117.0].map(v => v + zShift));
+        RAW_SURFACES.baseUpperPd = createMonotoneSpline(X_CTRL, [1087.0, 1085.0, 1083.5, 1084.5, 1087.0, 1089.5, 1091.5, 1106.0, 1113.0].map(v => v + zShift));
+        RAW_SURFACES.baseSilt    = createMonotoneSpline(X_CTRL, [1079.5, 1076.5, 1074.0, 1075.5, 1079.0, 1083.5, 1089.0, 1105.0, 1112.0].map(v => v + zShift));
+        RAW_SURFACES.baseClaySnd = createMonotoneSpline(X_CTRL, [1077.5, 1073.5, 1068.0, 1069.0, 1075.0, 1081.5, 1088.5, 1104.5, 1111.5].map(v => v + zShift));
+        RAW_SURFACES.baseGley    = createMonotoneSpline(X_CTRL, [1074.5, 1068.5, 1057.5, 1060.5, 1070.5, 1078.0, 1084.5, 1103.5, 1111.0].map(v => v + zShift));
+        RAW_SURFACES.baseWeath   = createMonotoneSpline(X_CTRL, [1069.5, 1063.5, 1052.5, 1055.5, 1065.5, 1072.0, 1076.5, 1096.5, 1104.5].map(v => v + zShift));
+        activeFacies = { ...DEFAULT_FACIES };
+
+        activeOreLenses = WELLS_DATA.filter(w => w.ore).map(w => {
+          const zMid = w.collar_z - (w.ore.from + w.ore.to) * 0.5;
+          return {
+            xStart: Math.max(4, w.x_percent - 9),
+            xEnd: Math.min(96, w.x_percent + 9),
+            zLeft: zMid,
+            zRight: zMid,
+            maxThick: Math.max(1.6, w.ore.thickness || 2.2),
+            zSpan: 3.4
+          };
+        });
+      }
+
+      const id = jobId || `job-${Date.now()}`;
+      const title = result.title || `Разрез (${id})`;
+      document.getElementById('header-subtitle').textContent =
+        `${title} · М ${result.scale || '1:1000'} · ${WELLS_DATA.length} скважин`;
+
+      if (registerInSelector) {
+        jobsStore[id] = {
+          title,
+          scale: result.scale || '1:1000',
+          baseElev: BASE_ELEV,
+          wells: JSON.parse(JSON.stringify(WELLS_DATA)),
+          surfaces: result.surfaces || null,
+          facies: { ...activeFacies },
+          oreLenses: JSON.parse(JSON.stringify(activeOreLenses)),
+          xlsxUrl: result.xlsxUrl || null
+        };
+        currentJobId = id;
+        const sel = document.getElementById('job-selector');
+        let opt = sel.querySelector(`option[value="${id}"]`);
+        if (!opt) {
+          opt = document.createElement('option');
+          opt.value = id;
+          sel.appendChild(opt);
+        }
+        opt.textContent = title;
+        sel.value = id;
+      }
+
+      buildFullScene();
+      renderLegend();
+      renderWellInspector();
+      if (result.camera_preset) setCameraPreset(result.camera_preset);
+    }
+
+    function switchJob(jobId) {
+      const job = jobsStore[jobId];
+      if (!job) return;
+      currentJobId = jobId;
+      applySectionResult(job, jobId, false);
+      showToast(`Загружена модель: ${job.title}`);
+    }
+
+    // Upload Modal & Pipeline
+    function openUploadModal() { document.getElementById('upload-modal').classList.remove('hidden'); }
+    function closeUploadModal() { document.getElementById('upload-modal').classList.add('hidden'); }
+
+    function setUploadMode(mode) {
+      uploadMode = mode;
+      ['ollama', 'api', 'sim'].forEach(m => {
+        const btn = document.getElementById(`mode-${m}-btn`);
+        btn.className = m === mode
+          ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-sky-500/20 text-sky-300'
+          : 'px-2.5 py-1 rounded-md text-[11px] text-slate-400 hover:text-white';
+      });
+      document.getElementById('ollama-config').classList.toggle('hidden', mode !== 'ollama');
+      document.getElementById('api-config').classList.toggle('hidden', mode !== 'api');
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      selectedFile = file;
+      document.getElementById('drop-zone-text').textContent = `${file.name} (${(file.size / 1024).toFixed(0)} КБ)`;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = document.getElementById('upload-preview-img');
+        img.src = ev.target.result;
+        img.classList.remove('hidden');
+        document.getElementById('upload-icon-svg').classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function setProgress(pct, label, stepLog = null) {
+      document.getElementById('pipeline-progress').classList.remove('hidden');
+      document.getElementById('pipeline-bar').style.width = `${pct}%`;
+      document.getElementById('pipeline-percent').textContent = `${pct}%`;
+      document.getElementById('pipeline-status-label').textContent = label;
+      if (stepLog) {
+        const div = document.createElement('div');
+        div.textContent = `✓ ${stepLog}`;
+        document.getElementById('pipeline-steps').appendChild(div);
+      }
+    }
+
+    const OLLAMA_SECTION_SCHEMA = {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        scale: { type: 'string' },
+        camera_preset: { type: 'string', enum: ['iso', 'front', 'top', 'side'] },
+        wells: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              well_id: { type: 'string' },
+              x_percent: { type: 'number' },
+              z_offset: { type: 'number' },
+              collar_z: { type: 'number' },
+              water_z: { type: 'number' },
+              total_depth: { type: 'number' },
+              ore: {
+                anyOf: [
+                  { type: 'null' },
+                  {
+                    type: 'object',
+                    properties: {
+                      from: { type: 'number' },
+                      to: { type: 'number' },
+                      thickness: { type: 'number' },
+                      grade: { type: 'number' },
+                      p_val: { type: 'number' }
+                    },
+                    required: ['from', 'to', 'thickness', 'grade']
+                  }
+                ]
+              }
+            },
+            required: ['well_id', 'x_percent', 'collar_z', 'water_z', 'total_depth']
+          }
+        }
+      },
+      required: ['title', 'wells']
+    };
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function runUploadPipeline() {
+      document.getElementById('pipeline-steps').innerHTML = '';
+
+      if (uploadMode === 'sim') {
+        setProgress(25, 'OpenCV калибровка...', 'Выделены границы разреза и сетка высот');
+        await new Promise(r => setTimeout(r, 450));
+        setProgress(60, 'Ollama Vision (JSON Schema)...', 'Извлечены скважины, УГВ и рудные тела');
+        await new Promise(r => setTimeout(r, 500));
+        setProgress(100, 'Готово!', '3D-сцена перестроена');
+        const simId = `sim-${Date.now().toString().slice(-4)}`;
+        const baseJob = jobsStore['razrez-2-deep-valley'];
+        applySectionResult({
+          ...JSON.parse(JSON.stringify(baseJob)),
+          title: selectedFile ? `Симуляция · ${selectedFile.name}` : `Симуляция (${simId})`
+        }, simId, true);
+        setTimeout(() => { closeUploadModal(); showToast('Симуляция пайплайна завершена'); }, 450);
+        return;
+      }
+
+      if (!selectedFile) {
+        showToast('Сначала выберите изображение разреза (JPG/PNG)');
+        return;
+      }
+
+      try {
+        if (uploadMode === 'ollama') {
+          const url = document.getElementById('ollama-url').value.replace(/\/$/, '');
+          const model = document.getElementById('ollama-model').value.trim();
+          setProgress(20, 'Кодирование изображения...', 'JPG подготовлен в Base64');
+          const b64 = await fileToBase64(selectedFile);
+
+          setProgress(50, `Запрос к Ollama (${model})...`);
+          const resp = await fetch(`${url}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model,
+              stream: false,
+              format: OLLAMA_SECTION_SCHEMA,
+              options: { temperature: 0.1 },
+              messages: [{
+                role: 'user',
+                content: 'Проанализируй геологический разрез. Извлеки все скважины слева направо: well_id, x_percent (0-100), z_offset (-1..1 — смещение скважины от линии профиля на плане снизу), collar_z, water_z, total_depth и рудные интервалы ore. Верни строго JSON по схеме.',
+                images: [b64]
+              }]
+            })
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status} от Ollama`);
+          const data = await resp.json();
+          const parsed = JSON.parse(data.message.content);
+          setProgress(100, 'Готово!', `Распознано скважин: ${parsed.wells?.length || 0}`);
+          applySectionResult(parsed, `ollama-${Date.now().toString().slice(-4)}`, true);
+          setTimeout(() => { closeUploadModal(); showToast('Разрез проанализирован через Ollama'); }, 450);
+        } else if (uploadMode === 'api') {
+          const apiUrl = document.getElementById('api-url').value.replace(/\/$/, '');
+          lastApiBaseUrl = apiUrl;
+          setProgress(15, 'Отправка в FastAPI...', 'POST /api/v1/jobs');
+          const fd = new FormData();
+          fd.append('file', selectedFile);
+          const createResp = await fetch(`${apiUrl}/api/v1/jobs`, { method: 'POST', body: fd });
+          if (!createResp.ok) throw new Error(`FastAPI HTTP ${createResp.status}`);
+          const job = await createResp.json();
+          setProgress(30, `Задача ${job.job_id} создана`, `job_id = ${job.job_id}`);
+
+          for (let i = 0; i < 90; i++) {
+            await new Promise(r => setTimeout(r, 1500));
+            const pollResp = await fetch(`${apiUrl}/api/v1/jobs/${job.job_id}`);
+            const st = await pollResp.json();
+            if (st.status === 'opencv_processing') setProgress(45, 'OpenCV предобработка...');
+            if (st.status === 'ollama_analyzing')  setProgress(70, 'Анализ в Ollama...');
+            if (st.status === 'generating_xlsx')   setProgress(90, 'Сборка Excel (.xlsx)...');
+            if (st.status === 'failed') throw new Error(st.error || 'Ошибка обработки на бэкенде');
+            if (st.status === 'completed' && st.result) {
+              setProgress(100, 'Готово!', 'SectionResult + XLSX готовы');
+              applySectionResult({ ...st.result, xlsxUrl: `${apiUrl}/api/v1/jobs/${job.job_id}/xlsx` }, job.job_id, true);
+              setTimeout(() => { closeUploadModal(); showToast('FastAPI пайплайн завершён'); }, 450);
+              return;
+            }
+          }
+          throw new Error('Превышено время ожидания ответа от FastAPI');
+        }
+      } catch (err) {
+        setProgress(0, `Ошибка: ${err.message}`);
+        showToast(`Ошибка: ${err.message}`);
+      }
+    }
+
+    // Live JSON Editor
+    function openJsonModal() {
+      const activeJob = jobsStore[currentJobId] || {};
+      const payload = {
+        section_id: currentJobId,
+        title: activeJob.title || 'Разрез №1 · Приложение 40 (ФГУГП «Урангео»)',
+        scale: activeJob.scale || '1:1000',
+        palette: currentPaletteName,
+        wells: WELLS_DATA,
+        units: STRATIGRAPHIC_UNITS.map(u => ({ id: u.id, name: u.name, index: u.index, color: activeColors[u.id] }))
+      };
+      document.getElementById('json-editor').value = JSON.stringify(payload, null, 2);
+      document.getElementById('json-modal').classList.remove('hidden');
+    }
+
+    function closeJsonModal() { document.getElementById('json-modal').classList.add('hidden'); }
+
+    function copyJson() {
+      navigator.clipboard.writeText(document.getElementById('json-editor').value);
+      showToast('JSON скопирован в буфер обмена');
+    }
+
+    function applyJsonEditor() {
+      try {
+        const parsed = JSON.parse(document.getElementById('json-editor').value);
+        if (Array.isArray(parsed.units)) {
+          parsed.units.forEach(u => { if (u.id && u.color) activeColors[u.id] = u.color; });
+          textureCache = {};
+        }
+        if (Array.isArray(parsed.wells) && parsed.wells.length > 0) {
+          applySectionResult(parsed, currentJobId, true);
+        } else {
+          buildFullScene();
+          renderLegend();
+        }
+        closeJsonModal();
+        showToast('Изменения JSON применены к 3D-сцене');
+      } catch (e) {
+        showToast(`Ошибка JSON: ${e.message}`);
+      }
+    }
+
+    // Export XLSX (from FastAPI) or CSV
+    function exportCSV() {
+      const activeJob = jobsStore[currentJobId];
+      if (activeJob && activeJob.xlsxUrl) {
+        window.open(activeJob.xlsxUrl, '_blank');
+        showToast('Скачивание Excel (.xlsx) с сервера FastAPI');
+        return;
+      }
+      const rows = [
+        ['Номер скважины', 'Профиль X (%)', 'Смещение Z', 'Отметка устья (м)', 'Отметка УГВ (м)', 'Глубина (м)', 'Руда от (м)', 'Руда до (м)', 'Мощность (м)', 'Содержание U (%)']
+      ];
+      WELLS_DATA.forEach(w => {
+        rows.push([
+          w.well_id, w.x_percent, w.z_offset ?? 0, w.collar_z, w.water_z, w.total_depth,
+          w.ore ? w.ore.from : '', w.ore ? w.ore.to : '', w.ore ? w.ore.thickness : '', w.ore ? w.ore.grade : ''
+        ]);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `GeoSurf_${currentJobId}.csv`;
+      a.click();
+      showToast('Экспортирован CSV для Excel');
+    }
+
+    function showToast(msg) {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'px-3.5 py-2 rounded-xl bg-geo-800/95 border border-sky-400/40 text-xs text-slate-100 shadow-xl backdrop-blur-md transition-opacity duration-300';
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    // =========================================================================
+    // 11. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initSurfacesFromJob(jobsStore[currentJobId]);
+      initThree();
+      buildFullScene();
+      renderLegend();
+      renderWellInspector();
+      animate();
+    });
+  </script>
+</body>
+</html>
